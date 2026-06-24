@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Download, Upload } from "lucide-react";
+import { Download, Link2, Loader2, Upload } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,6 +93,13 @@ export function SettingsView() {
   const resetAll = useTripStore((s) => s.resetAll);
   const replaceAll = useTripStore((s) => s.replaceAll);
 
+  const router = useRouter();
+  const pathname = usePathname();
+  // Shared mode is active when the route is /{uuid} (a single top-level segment
+  // that isn't the root "/").
+  const isShared = pathname !== "/" && pathname.split("/").filter(Boolean).length === 1;
+
+  const [sharing, setSharing] = useState(false);
   const [rates, setRates] = useState<ExchangeRates>(exchangeRates);
   const [base, setBase] = useState<Currency>(exchangeRates.base);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -121,6 +129,36 @@ export function SettingsView() {
   const handleSaveRates = () => {
     setExchangeRates(rates);
     toast.success(`Exchange rates saved — base & settlement currency: ${base}`);
+  };
+
+  // ── Create sharable link ───────────────────────────────────────
+
+  const handleShare = async () => {
+    setSharing(true);
+    try {
+      const state = store;
+      // Strip receipt image paths — images are browser-local (OPFS).
+      const payload: TripState = {
+        persons: state.persons,
+        bills: state.bills.map((b) => ({ ...b, receiptImage: undefined })),
+        exchangeRates: state.exchangeRates,
+      };
+      const res = await fetch("/api/trips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const { uuid } = (await res.json()) as { uuid: string };
+      toast.success("Sharable link created — redirecting…");
+      router.push(`/${uuid}`);
+    } catch (err) {
+      console.error("[handleShare] failed:", err);
+      toast.error("Failed to create sharable link");
+      setSharing(false);
+    }
   };
 
   const handleReset = () => {
@@ -294,30 +332,53 @@ export function SettingsView() {
         <CardHeader>
           <CardTitle>Data</CardTitle>
         </CardHeader>
-        <CardContent className="flex gap-4">
-          <Button variant="outline" onClick={handleExport}>
-            <Download className="mr-1 h-4 w-4" /> Export State
-          </Button>
-          <Button variant="outline" onClick={handleImportClick}>
-            <Upload className="mr-1 h-4 w-4" /> Import State
-          </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json"
-            className="hidden"
-            onChange={handleImportFile}
-          />
+        <CardContent className="space-y-4">
+          <div className="flex gap-4">
+            <Button variant="outline" onClick={handleExport}>
+              <Download className="mr-1 h-4 w-4" /> Export State
+            </Button>
+            {!isShared && (
+              <Button variant="outline" onClick={handleImportClick}>
+                <Upload className="mr-1 h-4 w-4" /> Import State
+              </Button>
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json"
+              className="hidden"
+              onChange={handleImportFile}
+            />
+            {/* Create sharable link — hidden once already on a shared trip. */}
+            {!isShared && (
+              <Button variant="outline" onClick={handleShare} disabled={sharing}>
+                {sharing ? (
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                ) : (
+                  <Link2 className="mr-1 h-4 w-4" />
+                )}
+                {sharing ? "Creating link…" : "Create Sharable Link"}
+              </Button>
+            )}
+          </div>
+          {isShared && (
+            <p className="text-muted-foreground text-sm">
+              You are viewing a shared trip. Changes sync automatically to
+              everyone with this link.
+            </p>
+          )}
         </CardContent>
       </Card>
 
-      {/* Reset — standalone, no card */}
-      <Button
-        className="bg-red-600 text-white hover:bg-red-700"
-        onClick={handleReset}
-      >
-        Reset All Data
-      </Button>
+      {/* Reset — standalone, no card. Hidden on shared trips. */}
+      {!isShared && (
+        <Button
+          className="bg-red-600 text-white hover:bg-red-700"
+          onClick={handleReset}
+        >
+          Reset All Data
+        </Button>
+      )}
     </div>
   );
 }
