@@ -49,13 +49,13 @@ const billSchema = z
       "Miscellaneous",
     ]),
     amount: z.coerce.number().positive("Amount must be > 0"),
-    currency: z.enum(["EUR", "USD", "GBP", "CHF", "JPY"]),
+    currency: z.enum(["EUR", "USD", "GBP", "CHF", "JPY", "CNY", "HKD"]),
     payerId: z.string().min(1, "Select a payer"),
     consumers: z.array(consumerSchema).min(1, "At least 1 consumer"),
     claimerId: z.string().optional(),
     isNamedReceipt: z.boolean(),
     claimedAmount: z.coerce.number().min(0).optional(),
-    claimedCurrency: z.enum(["EUR", "USD", "GBP", "CHF", "JPY"]),
+    claimedCurrency: z.enum(["EUR", "USD", "GBP", "CHF", "JPY", "CNY", "HKD"]),
     claimStatus: z.boolean(),
   })
   .refine((data) => {
@@ -81,7 +81,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
   const bills = useTripStore((s) => s.bills);
   const addBill = useTripStore((s) => s.addBill);
   const updateBill = useTripStore((s) => s.updateBill);
-  const settlementCurrency = useTripStore((s) => s.settings.settlementCurrency);
+  const settlementCurrency = useTripStore((s) => s.exchangeRates.base);
 
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
@@ -135,7 +135,8 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
       ),
     [watchedConsumers],
   );
-  const sumDiff = Math.round((consumerSum - (Number(watchedAmount) || 0)) * 100) / 100;
+  const sumDiff =
+    Math.round((consumerSum - (Number(watchedAmount) || 0)) * 100) / 100;
   const sharesMatch = Math.abs(sumDiff) < 0.01;
 
   // Load editing bill into form.
@@ -292,7 +293,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-5xl overflow-y-auto">
+      <DialogContent className="overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>
             {isEditing ? "Edit Bill" : "Add New Expense"}
@@ -508,7 +509,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                       placeholder="Share"
                       {...register(`consumers.${idx}.share`)}
                     />
-                    <span className="text-muted-foreground text-xs shrink-0">
+                    <span className="text-muted-foreground shrink-0 text-xs">
                       {watchedCurrency}
                     </span>
                     <Button
@@ -649,7 +650,7 @@ function PersonSelect({
     >
       <SelectTrigger className="w-full min-w-0 flex-1">
         <SelectValue placeholder="Select person">
-          {(val: string | null) => (val ? nameById[val] ?? val : null)}
+          {(val: string | null) => (val ? (nameById[val] ?? val) : null)}
         </SelectValue>
       </SelectTrigger>
       <SelectContent>

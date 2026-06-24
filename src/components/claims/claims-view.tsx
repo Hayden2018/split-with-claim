@@ -24,7 +24,7 @@ import type { Recommendation } from "@/lib/types";
 export function ClaimsView() {
   const bills = useTripStore((s) => s.bills);
   const persons = useTripStore((s) => s.persons);
-  const settlementCurrency = useTripStore((s) => s.settings.settlementCurrency);
+  const settlementCurrency = useTripStore((s) => s.exchangeRates.base);
   const exchangeRates = useTripStore((s) => s.exchangeRates);
   const applyRecommendations = useTripStore((s) => s.applyRecommendations);
 
@@ -35,12 +35,7 @@ export function ClaimsView() {
     id ? (persons.find((p) => p.id === id)?.name ?? "Unknown") : "—";
 
   const handleGenerate = () => {
-    const recs = generateRecommendations(
-      bills,
-      persons,
-      settlementCurrency,
-      exchangeRates,
-    );
+    const recs = generateRecommendations(bills, persons, exchangeRates);
     setRecommendations(recs);
     setHasGenerated(true);
     toast.success(`Generated ${recs.length} recommendations`);
@@ -110,14 +105,12 @@ export function ClaimsView() {
                     ? toSettlement(
                         bill.claimedAmount,
                         bill.claimedCurrency,
-                        settlementCurrency,
                         exchangeRates,
                       )
                     : 0;
                   const amountSettlement = toSettlement(
                     bill.amount,
                     bill.currency,
-                    settlementCurrency,
                     exchangeRates,
                   );
                   return (

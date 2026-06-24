@@ -40,7 +40,7 @@ export function ParticipantsView() {
   const persons = useTripStore((s) => s.persons);
   const bills = useTripStore((s) => s.bills);
   const removePerson = useTripStore((s) => s.removePerson);
-  const settlementCurrency = useTripStore((s) => s.settings.settlementCurrency);
+  const settlementCurrency = useTripStore((s) => s.exchangeRates.base);
   const exchangeRates = useTripStore((s) => s.exchangeRates);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -50,7 +50,6 @@ export function ParticipantsView() {
   const budgetData = calculateBudgetUsage(
     persons,
     bills,
-    settlementCurrency,
     exchangeRates,
     budgetMode,
   );
@@ -238,7 +237,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
   const persons = useTripStore((s) => s.persons);
   const addPerson = useTripStore((s) => s.addPerson);
   const updatePerson = useTripStore((s) => s.updatePerson);
-  const settlementCurrency = useTripStore((s) => s.settings.settlementCurrency);
+  const settlementCurrency = useTripStore((s) => s.exchangeRates.base);
 
   const [name, setName] = useState("");
   const [limitMode, setLimitMode] = useState<"daily" | "trip">("daily");
@@ -391,7 +390,6 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
                     toSettlement(
                       categoryLimits[cat],
                       limitCurrency,
-                      settlementCurrency,
                       useTripStore.getState().exchangeRates,
                     ),
                     settlementCurrency,

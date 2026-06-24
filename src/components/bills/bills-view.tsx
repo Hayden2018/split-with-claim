@@ -31,7 +31,7 @@ export function BillsView() {
   const persons = useTripStore((s) => s.persons);
   const removeBill = useTripStore((s) => s.removeBill);
   const toggleClaimStatus = useTripStore((s) => s.toggleClaimStatus);
-  const settlementCurrency = useTripStore((s) => s.settings.settlementCurrency);
+  const settlementCurrency = useTripStore((s) => s.exchangeRates.base);
   const exchangeRates = useTripStore((s) => s.exchangeRates);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -180,7 +180,6 @@ export function BillsView() {
                   const settlementAmount = toSettlement(
                     bill.amount,
                     bill.currency,
-                    settlementCurrency,
                     exchangeRates,
                   );
                   return (

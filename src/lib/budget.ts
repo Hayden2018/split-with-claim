@@ -1,4 +1,4 @@
-import type { Bill, Category, Currency, ExchangeRates, Person } from "./types";
+import type { Bill, Category, ExchangeRates, Person } from "./types";
 import { CATEGORIES } from "./types";
 import { round2, toSettlement } from "./currency";
 
@@ -28,7 +28,6 @@ export interface PersonBudget {
 export function calculateBudgetUsage(
   persons: Person[],
   bills: Bill[],
-  settlementCurrency: Currency,
   exchangeRates: ExchangeRates,
   mode: BudgetMode,
 ): PersonBudget[] {
@@ -41,7 +40,6 @@ export function calculateBudgetUsage(
       const limit = toSettlement(
         person.limits.categoryLimits[cat] ?? 0,
         person.limits.limitCurrency,
-        settlementCurrency,
         exchangeRates,
       );
 
@@ -60,7 +58,6 @@ export function calculateBudgetUsage(
         const claimedSettlement = toSettlement(
           bill.claimedAmount ?? 0,
           bill.claimedCurrency,
-          settlementCurrency,
           exchangeRates,
         );
         consumed += claimedSettlement;

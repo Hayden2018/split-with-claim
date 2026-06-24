@@ -19,14 +19,13 @@ export function convert(
   return round2(result);
 }
 
-/** Convert any amount to the settlement currency. */
+/** Convert any amount to the settlement currency (which is the exchange rate base). */
 export function toSettlement(
   amount: number,
   from: Currency,
-  settlementCurrency: Currency,
   exchangeRates: ExchangeRates,
 ): number {
-  return convert(amount, from, settlementCurrency, exchangeRates);
+  return convert(amount, from, exchangeRates.base, exchangeRates);
 }
 
 /** Round to 2 decimal places, avoiding floating-point noise. */
@@ -43,5 +42,7 @@ export const DEFAULT_EXCHANGE_RATES: ExchangeRates = {
     GBP: 0.85,
     CHF: 0.95,
     JPY: 160,
+    CNY: 7.85,
+    HKD: 8.45,
   },
 };

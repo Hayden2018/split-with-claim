@@ -11,7 +11,15 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-export const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "JPY"] as const;
+export const CURRENCIES = [
+  "EUR",
+  "USD",
+  "GBP",
+  "CHF",
+  "JPY",
+  "CNY",
+  "HKD",
+] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 /** Mutually exclusive scope at which a person's category limits apply. */
@@ -70,15 +78,10 @@ export interface ExchangeRates {
   rates: Record<Currency, number>;
 }
 
-export interface TripSettings {
-  settlementCurrency: Currency;
-}
-
 export interface TripState {
   persons: Person[];
   bills: Bill[];
   exchangeRates: ExchangeRates;
-  settings: TripSettings;
 }
 
 export interface SettlementTransfer {

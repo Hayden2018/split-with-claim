@@ -43,17 +43,16 @@ interface TripStore extends TripState {
   applyRecommendations: (recs: Recommendation[]) => void;
   toggleClaimStatus: (billId: string) => void;
   // Settings
-  setSettlementCurrency: (currency: Currency) => void;
   setExchangeRates: (rates: ExchangeRates) => void;
   // Utility
   resetAll: () => void;
+  replaceAll: (state: TripState) => void;
 }
 
 const initialState: TripState = {
   persons: [],
   bills: [],
   exchangeRates: DEFAULT_EXCHANGE_RATES,
-  settings: { settlementCurrency: "EUR" },
 };
 
 export const useTripStore = create<TripStore>()(
@@ -66,7 +65,7 @@ export const useTripStore = create<TripStore>()(
         const person: Person = {
           id: generateUUID(),
           name: name.trim(),
-          limits: limits ?? defaultLimits(get().settings.settlementCurrency),
+          limits: limits ?? defaultLimits(get().exchangeRates.base),
         };
         set((s) => ({ persons: [...s.persons, person] }));
         return person;
@@ -127,14 +126,16 @@ export const useTripStore = create<TripStore>()(
         })),
 
       // ── Settings ─────────────────────────────────────────────
-      setSettlementCurrency: (currency) =>
-        set((s) => ({
-          settings: { ...s.settings, settlementCurrency: currency },
-        })),
-
       setExchangeRates: (rates) => set({ exchangeRates: rates }),
 
       resetAll: () => set({ ...initialState }),
+
+      replaceAll: (state) =>
+        set({
+          persons: state.persons,
+          bills: state.bills,
+          exchangeRates: state.exchangeRates,
+        }),
     }),
     {
       name: STORAGE_KEY,

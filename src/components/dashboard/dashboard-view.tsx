@@ -21,7 +21,7 @@ import { calculateNetBalances } from "@/lib/ledger";
 import { simplifyDebts, formatTransfer } from "@/lib/settlement";
 import { toSettlement } from "@/lib/currency";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import type { Bill } from "@/lib/types";
+import type { Bill, ExchangeRates } from "@/lib/types";
 
 const CHART_COLORS = [
   "#2563eb",
@@ -37,13 +37,12 @@ const CHART_COLORS = [
 export function DashboardView() {
   const bills = useTripStore((s) => s.bills);
   const persons = useTripStore((s) => s.persons);
-  const settlementCurrency = useTripStore((s) => s.settings.settlementCurrency);
+  const settlementCurrency = useTripStore((s) => s.exchangeRates.base);
   const exchangeRates = useTripStore((s) => s.exchangeRates);
 
   const balances = useMemo(
-    () =>
-      calculateNetBalances(bills, persons, settlementCurrency, exchangeRates),
-    [bills, persons, settlementCurrency, exchangeRates],
+    () => calculateNetBalances(bills, persons, exchangeRates),
+    [bills, persons, exchangeRates],
   );
 
   const transfers = useMemo(() => simplifyDebts(balances), [balances]);
@@ -52,31 +51,21 @@ export function DashboardView() {
   const paymentsData = useMemo(() => {
     const map = new Map<string, number>();
     for (const bill of bills) {
-      const amt = toSettlement(
-        bill.amount,
-        bill.currency,
-        settlementCurrency,
-        exchangeRates,
-      );
+      const amt = toSettlement(bill.amount, bill.currency, exchangeRates);
       map.set(bill.payerId, (map.get(bill.payerId) ?? 0) + amt);
     }
     return Array.from(map.entries()).map(([id, value]) => ({
       name: persons.find((p) => p.id === id)?.name ?? "Unknown",
       value: Math.round(value * 100) / 100,
     }));
-  }, [bills, persons, settlementCurrency, exchangeRates]);
+  }, [bills, persons, exchangeRates]);
 
   // Total consumption by consumer (pie).
   const consumptionData = useMemo(() => {
     const map = new Map<string, number>();
     for (const bill of bills) {
       for (const consumer of bill.consumers) {
-        const amt = toSettlement(
-          consumer.share,
-          bill.currency,
-          settlementCurrency,
-          exchangeRates,
-        );
+        const amt = toSettlement(consumer.share, bill.currency, exchangeRates);
         map.set(consumer.personId, (map.get(consumer.personId) ?? 0) + amt);
       }
     }
@@ -84,29 +73,17 @@ export function DashboardView() {
       name: persons.find((p) => p.id === id)?.name ?? "Unknown",
       value: Math.round(value * 100) / 100,
     }));
-  }, [bills, persons, settlementCurrency, exchangeRates]);
+  }, [bills, persons, exchangeRates]);
 
   // Daily consumption (stacked bar by person).
   const dailyConsumptionData = useMemo(() => {
-    return buildDailyStackedData(
-      bills,
-      persons,
-      settlementCurrency,
-      exchangeRates,
-      "consumption",
-    );
-  }, [bills, persons, settlementCurrency, exchangeRates]);
+    return buildDailyStackedData(bills, persons, exchangeRates, "consumption");
+  }, [bills, persons, exchangeRates]);
 
   // Daily payments (stacked bar by payer).
   const dailyPaymentsData = useMemo(() => {
-    return buildDailyStackedData(
-      bills,
-      persons,
-      settlementCurrency,
-      exchangeRates,
-      "payment",
-    );
-  }, [bills, persons, settlementCurrency, exchangeRates]);
+    return buildDailyStackedData(bills, persons, exchangeRates, "payment");
+  }, [bills, persons, exchangeRates]);
 
   if (bills.length === 0) {
     return (
@@ -293,8 +270,7 @@ export function DashboardView() {
 function buildDailyStackedData(
   bills: Bill[],
   persons: { id: string; name: string }[],
-  settlementCurrency: string,
-  exchangeRates: Parameters<typeof toSettlement>[3],
+  exchangeRates: ExchangeRates,
   mode: "consumption" | "payment",
 ) {
   const byDate = new Map<string, Map<string, number>>();
@@ -304,22 +280,12 @@ function buildDailyStackedData(
     if (!byDate.has(date)) byDate.set(date, new Map());
 
     if (mode === "payment") {
-      const amt = toSettlement(
-        bill.amount,
-        bill.currency,
-        settlementCurrency as Parameters<typeof toSettlement>[1],
-        exchangeRates,
-      );
+      const amt = toSettlement(bill.amount, bill.currency, exchangeRates);
       const dateMap = byDate.get(date)!;
       dateMap.set(bill.payerId, (dateMap.get(bill.payerId) ?? 0) + amt);
     } else {
       for (const consumer of bill.consumers) {
-        const amt = toSettlement(
-          consumer.share,
-          bill.currency,
-          settlementCurrency as Parameters<typeof toSettlement>[1],
-          exchangeRates,
-        );
+        const amt = toSettlement(consumer.share, bill.currency, exchangeRates);
         const dateMap = byDate.get(date)!;
         dateMap.set(
           consumer.personId,

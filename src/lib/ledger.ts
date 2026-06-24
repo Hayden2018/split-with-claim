@@ -1,4 +1,4 @@
-import type { Bill, Currency, ExchangeRates, Person } from "./types";
+import type { Bill, ExchangeRates, Person } from "./types";
 import { round2, toSettlement } from "./currency";
 
 /**
@@ -17,7 +17,6 @@ import { round2, toSettlement } from "./currency";
 export function calculateNetBalances(
   bills: Bill[],
   persons: Person[],
-  settlementCurrency: Currency,
   exchangeRates: ExchangeRates,
 ): Map<string, number> {
   const balances = new Map<string, number>();
@@ -26,19 +25,9 @@ export function calculateNetBalances(
   }
 
   for (const bill of bills) {
-    const amount = toSettlement(
-      bill.amount,
-      bill.currency,
-      settlementCurrency,
-      exchangeRates,
-    );
+    const amount = toSettlement(bill.amount, bill.currency, exchangeRates);
     const claimedAmount = bill.claimedAmount
-      ? toSettlement(
-          bill.claimedAmount,
-          bill.claimedCurrency,
-          settlementCurrency,
-          exchangeRates,
-        )
+      ? toSettlement(bill.claimedAmount, bill.claimedCurrency, exchangeRates)
       : 0;
     const personalBurden = round2(amount - claimedAmount);
 
@@ -62,7 +51,6 @@ export function calculateNetBalances(
       const consumerShareSettlement = toSettlement(
         consumer.share,
         bill.currency,
-        settlementCurrency,
         exchangeRates,
       );
       const owed = round2(consumerShareSettlement * burdenRatio);

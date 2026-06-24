@@ -27,6 +27,8 @@ export function formatCurrency(amount: number, currency: Currency): string {
     GBP: "£",
     CHF: "CHF ",
     JPY: "¥",
+    CNY: "CN¥",
+    HKD: "HK$",
   };
   const decimals = currency === "JPY" ? 0 : 2;
   const formatted = Math.abs(amount).toLocaleString("en-US", {

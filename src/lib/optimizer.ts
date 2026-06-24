@@ -1,7 +1,6 @@
 import type {
   Bill,
   Category,
-  Currency,
   ExchangeRates,
   Person,
   Recommendation,
@@ -16,7 +15,6 @@ type LimitBuckets = Map<string, Map<Category, number>>;
 
 function initBuckets(
   persons: Person[],
-  settlementCurrency: Currency,
   exchangeRates: ExchangeRates,
 ): LimitBuckets {
   const buckets: LimitBuckets = new Map();
@@ -26,7 +24,6 @@ function initBuckets(
       const converted = toSettlement(
         limit,
         person.limits.limitCurrency,
-        settlementCurrency,
         exchangeRates,
       );
       catMap.set(cat as Category, converted);
@@ -52,11 +49,10 @@ function initBuckets(
 export function generateRecommendations(
   bills: Bill[],
   persons: Person[],
-  settlementCurrency: Currency,
   exchangeRates: ExchangeRates,
 ): Recommendation[] {
   const recommendations: Recommendation[] = [];
-  const buckets = initBuckets(persons, settlementCurrency, exchangeRates);
+  const buckets = initBuckets(persons, exchangeRates);
 
   // Determine grouping: if ANY person uses "daily" mode, we group by date.
   // (Limits are per-person, so we track each person's buckets independently.
@@ -94,7 +90,6 @@ export function generateRecommendations(
         const converted = toSettlement(
           limit,
           person.limits.limitCurrency,
-          settlementCurrency,
           exchangeRates,
         );
         catMap.set(cat as Category, converted);
@@ -144,24 +139,14 @@ export function generateRecommendations(
 
   // Convert a bill's amount to settlement currency for limit comparison.
   function billAmountInSettlement(bill: Bill): number {
-    return toSettlement(
-      bill.amount,
-      bill.currency,
-      settlementCurrency,
-      exchangeRates,
-    );
+    return toSettlement(bill.amount, bill.currency, exchangeRates);
   }
 
   // ── Phase 1a: Lock confirmed claims ─────────────────────────
   for (const bill of sortedByDate) {
     if (!bill.claimStatus) continue;
     const claimed = bill.claimedAmount
-      ? toSettlement(
-          bill.claimedAmount,
-          bill.claimedCurrency,
-          settlementCurrency,
-          exchangeRates,
-        )
+      ? toSettlement(bill.claimedAmount, bill.claimedCurrency, exchangeRates)
       : 0;
     const claimer = persons.find((p) => p.id === bill.claimerId);
     if (claimer && claimed > 0) {
