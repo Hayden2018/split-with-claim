@@ -18,7 +18,7 @@ import {
 import { EmptyState } from "@/components/shared/empty-state";
 import { BillForm } from "./bill-form";
 import { useTripStore } from "@/lib/store";
-import { deleteReceiptImage } from "@/lib/opfs";
+import { deleteReceiptImage } from "@/lib/storage";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { toSettlement } from "@/lib/currency";
 import { CATEGORIES } from "@/lib/types";

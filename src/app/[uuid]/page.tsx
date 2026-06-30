@@ -5,8 +5,9 @@
  * the initial state to the client-side SharedTripApp, which hydrates the
  * Zustand store and activates real-time sync.
  */
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getTrip } from "@/lib/db";
+import { dbEnabled } from "@/lib/env";
 import { SharedTripApp } from "@/components/layout/shared-trip-app";
 import type { TripState } from "@/lib/types";
 
@@ -18,6 +19,10 @@ interface PageProps {
 }
 
 export default async function SharedTripPage({ params }: PageProps) {
+  // If DB backing is disabled on this instance, shared links are unsupported —
+  // bounce to the local-only home route.
+  if (!dbEnabled) redirect("/");
+
   const { uuid } = await params;
 
   let trip: Awaited<ReturnType<typeof getTrip>>;

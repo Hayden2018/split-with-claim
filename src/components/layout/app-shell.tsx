@@ -1,19 +1,28 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
+  Copy,
   LayoutDashboard,
+  Link2,
+  Loader2,
   Receipt,
   Users,
   Settings,
   Sparkles,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { BillsView } from "@/components/bills/bills-view";
 import { ParticipantsView } from "@/components/participants/participants-view";
 import { SettingsView } from "@/components/settings/settings-view";
 import { ClaimsView } from "@/components/claims/claims-view";
+import { useTripStore } from "@/lib/store";
+import { dbEnabled } from "@/lib/env";
+import type { TripState } from "@/lib/types";
 
 type ViewId = "dashboard" | "bills" | "participants" | "claims" | "settings";
 
@@ -30,7 +39,52 @@ const NAV_ITEMS: {
 ];
 
 export function AppShell() {
+  const store = useTripStore();
   const [view, setView] = useState<ViewId>("dashboard");
+  const [sharing, setSharing] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const isShared = pathname !== "/" && pathname.split("/").filter(Boolean).length === 1;
+
+  const handleShare = async () => {
+    setSharing(true);
+    try {
+      const payload: TripState = {
+        persons: store.persons,
+        bills: store.bills.map((bill) => ({ ...bill, receiptImage: undefined })),
+        exchangeRates: store.exchangeRates,
+      };
+      const res = await fetch("/api/trips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const { uuid } = (await res.json()) as { uuid: string };
+      toast.success("Sharable link created — redirecting…");
+      router.push(`/${uuid}`);
+    } catch (err) {
+      console.error("[handleShare] failed:", err);
+      toast.error("Failed to create sharable link");
+      setSharing(false);
+    }
+  };
+
+  const handleCopyShareLink = async () => {
+    setCopying(true);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success("Sharable link copied");
+    } catch (err) {
+      console.error("[handleCopyShareLink] failed:", err);
+      toast.error("Failed to copy sharable link");
+    } finally {
+      setCopying(false);
+    }
+  };
 
   return (
     <div className="bg-background text-foreground flex min-h-screen flex-col">
@@ -40,6 +94,28 @@ export function AppShell() {
           <h1 className="text-lg font-semibold tracking-tight">
             Split with Claim
           </h1>
+          {dbEnabled && (
+            <Button
+              variant="outline"
+              onClick={isShared ? handleCopyShareLink : handleShare}
+              disabled={sharing || copying}
+            >
+              {isShared ? (
+                <Copy className="mr-1 h-4 w-4" />
+              ) : sharing ? (
+                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+              ) : (
+                <Link2 className="mr-1 h-4 w-4" />
+              )}
+              {isShared
+                ? copying
+                  ? "Copying link…"
+                  : "Copy Sharable Link"
+                : sharing
+                  ? "Creating link…"
+                  : "Create Sharable Link"}
+            </Button>
+          )}
         </div>
       </header>
 

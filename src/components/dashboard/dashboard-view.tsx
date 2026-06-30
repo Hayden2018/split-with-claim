@@ -106,6 +106,28 @@ export function DashboardView() {
         </span>
       </h2>
 
+      {/* Settlement Board */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Settlement Board</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {transfers.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              All settled up — no debts outstanding.
+            </p>
+          ) : (
+            <ul className="list-disc list-inside space-y-2">
+              {transfers.map((t, idx) => (
+                <li key={idx} className="text-sm">
+                  {formatTransfer(t, persons, settlementCurrency)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-2">
         {/* Total Payments */}
         <Card>
@@ -237,31 +259,6 @@ export function DashboardView() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Settlement Board */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Settlement Board</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {transfers.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              All settled up — no debts outstanding.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {transfers.map((t, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-center justify-between rounded-md border p-2 text-sm"
-                >
-                  <span>{formatTransfer(t, persons, settlementCurrency)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

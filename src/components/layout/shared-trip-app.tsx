@@ -35,7 +35,8 @@ export function SharedTripApp({ uuid, initialState }: SharedTripAppProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Activate debounced PUT writes + SSE listener for this trip.
+  // Activate debounced write + polling sync for this trip (no-op when DB
+  // backing is disabled — the hook short-circuits in that case).
   useTripSync(uuid);
 
   return <AppShell />;

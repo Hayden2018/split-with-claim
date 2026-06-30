@@ -36,7 +36,7 @@ interface TripStore extends TripState {
   updatePerson: (id: string, patch: Partial<Person>) => void;
   removePerson: (id: string) => void;
   // Bills
-  addBill: (bill: Omit<Bill, "id">) => Bill;
+  addBill: (bill: Omit<Bill, "id">, id?: string) => Bill;
   updateBill: (id: string, patch: Partial<Bill>) => void;
   removeBill: (id: string) => void;
   // Claims
@@ -89,8 +89,8 @@ export const useTripStore = create<TripStore>()(
         })),
 
       // ── Bills ────────────────────────────────────────────────
-      addBill: (bill) => {
-        const newBill: Bill = { ...bill, id: generateUUID() };
+      addBill: (bill, id) => {
+        const newBill: Bill = { ...bill, id: id ?? generateUUID() };
         set((s) => ({ bills: [...s.bills, newBill] }));
         return newBill;
       },

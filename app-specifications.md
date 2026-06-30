@@ -211,6 +211,22 @@ For every individual `Bill`:
    - When rendering a receipt, the image blob is fetched asynchronously from OPFS and converted to a displayable URL via `URL.createObjectURL(blob)`.
    - All OPFS operations are guarded for browser availability (safe during SSR/prerender).
 
+### 4.2.1. Optional Backing Services (Feature Flags)
+
+The app runs as a pure local SPA by default. Two `NEXT_PUBLIC_` env flags
+(default `false`) enable optional backing services; all four combinations
+(DB on/off × blob on/off) are supported and degrade gracefully.
+
+- **`NEXT_PUBLIC_DB_ENABLED`** — enables Postgres-backed shared trips + real-time
+  sync (see §4.5). When off, the "Create Sharable Link" button is hidden and
+  the `/[uuid]` route redirects to `/`.
+- **`NEXT_PUBLIC_BLOB_ENABLED`** — enables AWS S3 receipt image storage. When
+  on, `Bill.receiptImage` holds a public S3 URL instead of an OPFS path; the
+  `/api/uploads` Route Handler accepts multipart uploads and writes public-read
+  objects. When off, OPFS is used (receipts are browser-local).
+
+See `README.md` → Configuration for the full env var table and mode matrix.
+
 ### 4.3. Initialization & Hydration Flow
 
 1. The root `page.tsx` is a Client Component that dynamically imports `AppShell` with `ssr: false` to avoid SSR mismatches with browser-only APIs (localStorage, OPFS).

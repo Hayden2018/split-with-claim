@@ -5,9 +5,16 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { createTrip } from "@/lib/db";
+import { dbEnabled } from "@/lib/env";
 import type { TripState } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
+  if (!dbEnabled) {
+    return NextResponse.json(
+      { error: "Database backing is not enabled" },
+      { status: 404 },
+    );
+  }
   let body: unknown;
   try {
     body = await req.json();

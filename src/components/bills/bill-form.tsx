@@ -28,7 +28,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTripStore } from "@/lib/store";
-import { saveReceiptImage, getReceiptURL } from "@/lib/opfs";
+import {
+  saveReceiptImage,
+  getReceiptURL,
+  deleteReceiptImage,
+  isStorageAvailable,
+} from "@/lib/storage";
 import { todayISO, generateUUID, formatCurrency } from "@/lib/utils";
 import type { Bill, Category, Currency } from "@/lib/types";
 
@@ -85,6 +90,9 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
 
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  // True when the user explicitly removed an existing receipt in the edit
+  // dialog (so the old stored object should be cleaned up on submit).
+  const [receiptRemoved, setReceiptRemoved] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isEditing = !!editingBill;
@@ -165,6 +173,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
       } else {
         setReceiptPreview(null);
       }
+      setReceiptRemoved(false);
     } else if (open) {
       reset({
         name: "",
@@ -182,6 +191,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
       });
       setReceiptFile(null);
       setReceiptPreview(null);
+      setReceiptRemoved(false);
     }
   }, [open, editingBill, reset, settlementCurrency]);
 
@@ -215,11 +225,13 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
     if (!file) return;
     setReceiptFile(file);
     setReceiptPreview(URL.createObjectURL(file));
+    setReceiptRemoved(false);
   };
 
   const handleRemoveReceipt = () => {
     setReceiptFile(null);
     setReceiptPreview(null);
+    setReceiptRemoved(true);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -235,12 +247,26 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
       return;
     }
 
-    // Handle receipt image upload to OPFS.
+    // Handle receipt image upload.
+    // Generate the bill id up front so the receipt's storage key matches the
+    // bill's actual id (avoids a path/id mismatch for newly created bills).
+    const billId = editingBill?.id ?? generateUUID();
     let receiptPath = editingBill?.receiptImage;
     if (receiptFile) {
-      const tempId = editingBill?.id ?? generateUUID();
-      const savedPath = await saveReceiptImage(receiptFile, tempId);
-      if (savedPath) receiptPath = savedPath;
+      const savedPath = await saveReceiptImage(receiptFile, billId);
+      if (savedPath) {
+        receiptPath = savedPath;
+      } else {
+        toast.error("Receipt could not be saved");
+        receiptPath = undefined;
+      }
+    } else if (receiptRemoved) {
+      // User explicitly removed the existing receipt — purge the old object
+      // (OPFS file or S3 object) and clear the stored path.
+      if (editingBill?.receiptImage) {
+        await deleteReceiptImage(editingBill.receiptImage);
+      }
+      receiptPath = undefined;
     }
 
     const billData: Omit<Bill, "id"> = {
@@ -266,7 +292,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
       updateBill(editingBill.id, billData);
       toast.success("Bill updated");
     } else {
-      addBill(billData);
+      addBill(billData, billId);
       toast.success("Bill added");
     }
     onOpenChange(false);
@@ -446,7 +472,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                       <X className="h-3 w-3" />
                     </Button>
                   </div>
-                ) : (
+                ) : isStorageAvailable() ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -454,6 +480,10 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                   >
                     <Upload className="h-4 w-4" /> Upload Receipt
                   </Button>
+                ) : (
+                  <p className="text-muted-foreground text-xs">
+                    Receipt storage unavailable in this browser.
+                  </p>
                 )}
                 <input
                   ref={fileInputRef}

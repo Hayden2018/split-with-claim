@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { Download, Link2, Loader2, Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CurrencySelect } from "@/components/shared/selects";
 import { useTripStore } from "@/lib/store";
+import { blobEnabled } from "@/lib/env";
 import {
   CURRENCIES,
   type Currency,
@@ -93,13 +94,11 @@ export function SettingsView() {
   const resetAll = useTripStore((s) => s.resetAll);
   const replaceAll = useTripStore((s) => s.replaceAll);
 
-  const router = useRouter();
   const pathname = usePathname();
   // Shared mode is active when the route is /{uuid} (a single top-level segment
   // that isn't the root "/").
   const isShared = pathname !== "/" && pathname.split("/").filter(Boolean).length === 1;
 
-  const [sharing, setSharing] = useState(false);
   const [rates, setRates] = useState<ExchangeRates>(exchangeRates);
   const [base, setBase] = useState<Currency>(exchangeRates.base);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -131,36 +130,6 @@ export function SettingsView() {
     toast.success(`Exchange rates saved — base & settlement currency: ${base}`);
   };
 
-  // ── Create sharable link ───────────────────────────────────────
-
-  const handleShare = async () => {
-    setSharing(true);
-    try {
-      const state = store;
-      // Strip receipt image paths — images are browser-local (OPFS).
-      const payload: TripState = {
-        persons: state.persons,
-        bills: state.bills.map((b) => ({ ...b, receiptImage: undefined })),
-        exchangeRates: state.exchangeRates,
-      };
-      const res = await fetch("/api/trips", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const { uuid } = (await res.json()) as { uuid: string };
-      toast.success("Sharable link created — redirecting…");
-      router.push(`/${uuid}`);
-    } catch (err) {
-      console.error("[handleShare] failed:", err);
-      toast.error("Failed to create sharable link");
-      setSharing(false);
-    }
-  };
-
   const handleReset = () => {
     if (
       confirm(
@@ -176,10 +145,14 @@ export function SettingsView() {
 
   const handleExport = () => {
     const state = store;
-    // Unlink all receipt images (strip paths to avoid broken references).
+    // When blob storage is OFF, receipt paths are browser-local OPFS paths
+    // that are meaningless on another device — strip them. When ON, they are
+    // public S3 URLs that remain valid across devices — keep them.
     const exportData: TripState = {
       persons: state.persons,
-      bills: state.bills.map((b) => ({ ...b, receiptImage: undefined })),
+      bills: blobEnabled
+        ? state.bills
+        : state.bills.map((b) => ({ ...b, receiptImage: undefined })),
       exchangeRates: state.exchangeRates,
     };
     const json = JSON.stringify(exportData, null, 2);
@@ -349,17 +322,6 @@ export function SettingsView() {
               className="hidden"
               onChange={handleImportFile}
             />
-            {/* Create sharable link — hidden once already on a shared trip. */}
-            {!isShared && (
-              <Button variant="outline" onClick={handleShare} disabled={sharing}>
-                {sharing ? (
-                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                ) : (
-                  <Link2 className="mr-1 h-4 w-4" />
-                )}
-                {sharing ? "Creating link…" : "Create Sharable Link"}
-              </Button>
-            )}
           </div>
           {isShared && (
             <p className="text-muted-foreground text-sm">
