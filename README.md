@@ -80,8 +80,8 @@ The app runs as a pure local SPA out of the box (localStorage + OPFS). Two
 > Block Public Access **off** and a bucket policy granting `s3:GetObject` to
 > `*` so uploaded receipts are publicly readable.
 
-## Deploy on Vercel
+## Deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The app is a standard Next.js server and can be deployed anywhere Node.js runs
+(`npm run build && npm run start`). It also works on [Vercel](https://vercel.com)
+with zero additional configuration.
