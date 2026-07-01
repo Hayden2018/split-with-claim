@@ -13,21 +13,30 @@
  *    users editing different records never clobber each other.
  *
  * Receipt images are browser-local (OPFS) or public S3 URLs (when blob
- * storage is enabled); in either case their paths/URLs are stripped from
- * outgoing records and preserved when applying incoming server snapshots so
- * the DB never stores image references.
+ * storage is enabled). OPFS paths are stripped from outgoing records and
+ * re-attached from the local store on incoming snapshots (the DB never
+ * stores them). Public S3 URLs are synced through the DB so all
+ * participants can see them.
  */
 import { useEffect, useRef } from "react";
 import { useTripStore } from "./store";
-import { dbEnabled } from "./env";
+import { dbEnabled, blobEnabled } from "./env";
 import type { Bill, Person, TripState } from "./types";
 
 const POLL_MS = 10_000;
 const DEBOUNCE_MS = 800;
 const RETRY_MS = 5_000;
 
-/** Strip the browser-local receiptImage path from a bill before upload. */
+/**
+ * Strip the receiptImage from a bill before syncing to the server.
+ *
+ * - OPFS mode (blobEnabled = false): receiptImage is a browser-local path
+ *   that other clients cannot resolve — strip it so it never reaches the DB.
+ * - S3 mode (blobEnabled = true): receiptImage is a public S3 URL that all
+ *   clients can access — keep it so other participants can see the receipt.
+ */
 function stripReceiptImage(bill: Bill): Bill {
+  if (blobEnabled) return bill; // S3 URL — safe to sync
   if (bill.receiptImage === undefined) return bill;
   const rest = { ...bill };
   delete rest.receiptImage;
@@ -185,8 +194,9 @@ export function useTripSync(uuid: string): void {
     /**
      * Apply an incoming server snapshot to the store.
      *
-     * - Preserves each bill's browser-local receiptImage (never stored
-     *   server-side).
+     * - OPFS mode: re-attaches each bill's browser-local receiptImage so it
+     *   survives a remote overwrite.
+     * - S3 mode: the server is the source of truth for public receipt URLs.
      * - If `baseline` is provided, any local edits made since that baseline
      *   (edits that raced an in-flight write, or edits not yet/failed to sync)
      *   are overlaid on top of the server snapshot so they are not lost.
@@ -197,11 +207,14 @@ export function useTripSync(uuid: string): void {
       const localBills = new Map(
         useTripStore.getState().bills.map((b) => [b.id, b]),
       );
-      // Server truth with browser-local receipt images re-attached.
+      // Build server state, preserving receiptImage as appropriate:
+      // - OPFS mode: re-attach browser-local paths from the local store.
+      // - S3 mode:   the server holds the public URL — trust it as-is.
       const serverState: TripState = {
         persons: incoming.persons,
         exchangeRates: incoming.exchangeRates,
         bills: incoming.bills.map((b) => {
+          if (blobEnabled) return b; // server is source of truth
           const localImg = localBills.get(b.id)?.receiptImage;
           return localImg !== undefined ? { ...b, receiptImage: localImg } : b;
         }),

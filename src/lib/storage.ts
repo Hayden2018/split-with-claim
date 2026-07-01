@@ -7,10 +7,11 @@
  *    browser-local; paths like `/receipts/{billId}.{ext}` are stored on the
  *    Bill and never leave the device.
  *
- *  - Blob ON: uploads to AWS S3 via the `/api/uploads` Route Handler. The
- *    server holds the AWS credentials and returns a public object URL, which
- *    is stored on the Bill. Because the URL is already publicly readable,
- *    `getReceiptURL` is a passthrough on this path.
+ *  - Blob ON: uploads to AWS S3 via a presigned URL issued by the
+ *    `/api/uploads` Route Handler. The browser PUTs the file directly to S3
+ *    (the server never receives the file body). The returned public object
+ *    URL is stored on the Bill; `getReceiptURL` is a passthrough on this
+ *    path.
  *
  * The exported signatures match `opfs.ts` so callers (`bill-form.tsx`,
  * `bills-view.tsx`) need only change their import source.
@@ -25,8 +26,9 @@ const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
  * Save a receipt image and return a path/URL string to store on the Bill.
  *
  * - Blob OFF: saves to OPFS, returns an OPFS path (or null if unavailable).
- * - Blob ON (client): POSTs the file to /api/uploads, returns the public S3
- *   URL (or null on failure / when running on the server).
+ * - Blob ON (client): requests a presigned PUT URL from /api/uploads, then
+ *   uploads the file directly to S3 from the browser. Returns the public
+ *   object URL (or null on failure / when running on the server).
  */
 export async function saveReceiptImage(
   file: File,
@@ -43,12 +45,32 @@ export async function saveReceiptImage(
   if (file.size > MAX_UPLOAD_BYTES) return null;
 
   try {
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch("/api/uploads", { method: "POST", body: form });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { url?: string };
-    return data.url ?? null;
+    // 1. Ask the server for a presigned PUT URL.
+    const presignRes = await fetch("/api/uploads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: file.name,
+        type: file.type,
+        size: file.size,
+      }),
+    });
+    if (!presignRes.ok) return null;
+    const { uploadUrl, publicUrl } = (await presignRes.json()) as {
+      uploadUrl?: string;
+      publicUrl?: string;
+    };
+    if (!uploadUrl || !publicUrl) return null;
+
+    // 2. Upload directly to S3 from the browser.
+    const putRes = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    if (!putRes.ok) return null;
+
+    return publicUrl;
   } catch {
     return null;
   }

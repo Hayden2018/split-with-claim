@@ -135,16 +135,11 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
   const watchedClaimStatus = watch("claimStatus") as boolean;
   const watchedConsumers = watch("consumers") as { share: number }[];
 
-  const consumerSum = React.useMemo(
-    () =>
-      (watchedConsumers ?? []).reduce(
-        (acc, c) => acc + (Number(c.share) || 0),
-        0,
-      ),
-    [watchedConsumers],
+  const consumerSum = (watchedConsumers ?? []).reduce(
+    (acc, c) => acc + (Number(c.share) || 0),
+    0,
   );
-  const sumDiff =
-    Math.round((consumerSum - (Number(watchedAmount) || 0)) * 100) / 100;
+  const sumDiff = Math.round((consumerSum - (Number(watchedAmount) || 0)) * 100) / 100;
   const sharesMatch = Math.abs(sumDiff) < 0.01;
 
   // Load editing bill into form.

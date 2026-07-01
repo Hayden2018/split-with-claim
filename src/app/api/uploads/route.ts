@@ -1,9 +1,13 @@
 /**
  * POST /api/uploads
  *
- * Receives a receipt image as multipart/form-data (field `file`) and uploads
- * it to AWS S3 with public-read ACL. Returns `{ url }` — the public object
- * URL to store on the Bill.
+ * Returns a presigned S3 PUT URL plus the eventual public object URL.
+ * The browser uploads the receipt image directly to S3 using the presigned
+ * URL — the server never receives the file body. The client then stores the
+ * returned `publicUrl` on the Bill.
+ *
+ * Request body: { name: string, type: string, size: number }
+ * Response:    { uploadUrl: string, publicUrl: string, key: string }
  *
  * DELETE /api/uploads?url=<object-url>
  *
@@ -15,13 +19,19 @@
  * Requires all AWS S3 credentials to be configured (500 otherwise).
  */
 import { NextRequest, NextResponse } from "next/server";
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  DeleteObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { blobEnabled, aws, isS3Configured } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const PRESIGN_TTL_SECONDS = 60;
 
 /** Extract a lowercase extension from a filename, defaulting to "jpg". */
 function getExtension(name: string): string {
@@ -49,39 +59,41 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let form: FormData;
+  let body: { name?: string; type?: string; size?: number };
   try {
-    form = await req.formData();
+    body = await req.json();
   } catch {
     return NextResponse.json(
-      { error: "Expected multipart/form-data" },
+      { error: "Expected JSON body" },
       { status: 400 },
     );
   }
 
-  const file = form.get("file");
-  if (!(file instanceof File)) {
+  const name = body.name;
+  const contentType = body.type;
+  const size = body.size;
+
+  if (!name || !contentType || typeof size !== "number") {
     return NextResponse.json(
-      { error: "Missing 'file' field" },
+      { error: "Missing 'name', 'type', or 'size'" },
       { status: 400 },
     );
   }
-  if (!file.type.startsWith("image/")) {
+  if (!contentType.startsWith("image/")) {
     return NextResponse.json(
       { error: "File must be an image" },
       { status: 415 },
     );
   }
-  if (file.size > MAX_UPLOAD_BYTES) {
+  if (size > MAX_UPLOAD_BYTES) {
     return NextResponse.json(
       { error: "File exceeds 10 MB limit" },
       { status: 413 },
     );
   }
 
-  const ext = getExtension(file.name);
+  const ext = getExtension(name);
   const key = `receipts/${crypto.randomUUID()}.${ext}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
 
   const client = new S3Client({
     region: aws.region,
@@ -91,26 +103,30 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  let uploadUrl: string;
   try {
-    await client.send(
+    uploadUrl = await getSignedUrl(
+      client,
       new PutObjectCommand({
         Bucket: aws.bucket,
         Key: key,
-        Body: buffer,
-        ContentType: file.type,
-        ACL: "public-read",
+        ContentType: contentType,
       }),
+      { expiresIn: PRESIGN_TTL_SECONDS },
     );
   } catch (err) {
-    console.error("[POST /api/uploads] S3 PutObject failed:", err);
+    console.error("[POST /api/uploads] Presign failed:", err);
     return NextResponse.json(
-      { error: "Failed to upload image" },
+      { error: "Failed to generate upload URL" },
       { status: 500 },
     );
   }
 
-  const url = `https://${aws.bucket}.s3.${aws.region}.amazonaws.com/${key}`;
-  return NextResponse.json({ url }, { status: 201 });
+  const publicUrl = `https://${aws.bucket}.s3.${aws.region}.amazonaws.com/${key}`;
+  return NextResponse.json(
+    { uploadUrl, publicUrl, key },
+    { status: 201 },
+  );
 }
 
 /**
