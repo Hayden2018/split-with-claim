@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -94,20 +94,22 @@ export function ParticipantsView() {
           {/* Budget tracking */}
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <span className="text-sm font-medium">Budget Tracking:</span>
-              <div className="flex items-center gap-2">
-                <Switch
-                  checked={budgetMode === "planned"}
-                  onCheckedChange={(v) =>
-                    setBudgetMode(v ? "planned" : "confirmed")
-                  }
-                />
-                <Label className="text-sm">
-                  {budgetMode === "confirmed"
-                    ? "Confirmed claims only"
-                    : "All planned claims"}
-                </Label>
-              </div>
+              <span
+                className={`text-sm ${budgetMode === "confirmed" ? "font-semibold" : "text-muted-foreground"}`}
+              >
+                Confirmed
+              </span>
+              <Switch
+                checked={budgetMode === "planned"}
+                onCheckedChange={(v) =>
+                  setBudgetMode(v ? "planned" : "confirmed")
+                }
+              />
+              <span
+                className={`text-sm ${budgetMode === "planned" ? "font-semibold" : "text-muted-foreground"}`}
+              >
+                Planned
+              </span>
             </div>
 
             <div className="rounded-md border">
@@ -241,24 +243,13 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
 
   const [name, setName] = useState("");
   const [limitMode, setLimitMode] = useState<"daily" | "trip">("daily");
-  const [limitCurrency, setLimitCurrency] =
-    useState<Currency>(settlementCurrency);
+  const [limitCurrency, setLimitCurrency] = useState<Currency>(settlementCurrency);
   const [categoryLimits, setCategoryLimits] = useState<
     Record<Category, number>
   >(defaultLimits(settlementCurrency).categoryLimits);
 
-  // Sync form when opening.
-  useState(() => {
-    if (editingPerson) {
-      setName(editingPerson.name);
-      setLimitMode(editingPerson.limits.limitMode);
-      setLimitCurrency(editingPerson.limits.limitCurrency);
-      setCategoryLimits(editingPerson.limits.categoryLimits);
-    }
-  });
-
-  // Reset on open.
-  const handleOpenChange = (open: boolean) => {
+  // Sync form state whenever the dialog opens or editingPerson changes.
+  useEffect(() => {
     if (open) {
       if (editingPerson) {
         setName(editingPerson.name);
@@ -272,8 +263,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
         setCategoryLimits(defaultLimits(settlementCurrency).categoryLimits);
       }
     }
-    onOpenChange(open);
-  };
+  }, [open, editingPerson, settlementCurrency]);
 
   const handleSubmit = () => {
     if (!name.trim()) {
@@ -290,11 +280,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
       return;
     }
 
-    const limits = {
-      limitMode,
-      categoryLimits,
-      limitCurrency,
-    };
+    const limits = { limitMode, categoryLimits, limitCurrency };
 
     if (editingPerson) {
       updatePerson(editingPerson.id, { name: name.trim(), limits });
@@ -307,7 +293,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>

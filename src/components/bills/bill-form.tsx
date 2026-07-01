@@ -6,7 +6,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Plus, Trash2, Upload, X } from "lucide-react";
+import { Plus, Trash2, Upload, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,6 +93,10 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
   // True when the user explicitly removed an existing receipt in the edit
   // dialog (so the old stored object should be cleaned up on submit).
   const [receiptRemoved, setReceiptRemoved] = useState(false);
+  // True while the form is submitting (receipt upload + store update). Keeps
+  // the dialog buttons disabled and shows a spinner so the UI doesn't appear
+  // frozen during async work.
+  const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isEditing = !!editingBill;
@@ -231,66 +235,71 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
   };
 
   const onSubmit = async (values: BillFormOutput) => {
-    // Validate unique name.
-    const duplicateName = bills.some(
-      (b) =>
-        b.name.toLowerCase() === values.name.toLowerCase() &&
-        b.id !== editingBill?.id,
-    );
-    if (duplicateName) {
-      toast.error("A bill with this name already exists");
-      return;
-    }
+    setSubmitting(true);
+    try {
+      // Validate unique name.
+      const duplicateName = bills.some(
+        (b) =>
+          b.name.toLowerCase() === values.name.toLowerCase() &&
+          b.id !== editingBill?.id,
+      );
+      if (duplicateName) {
+        toast.error("A bill with this name already exists");
+        return;
+      }
 
-    // Handle receipt image upload.
-    // Generate the bill id up front so the receipt's storage key matches the
-    // bill's actual id (avoids a path/id mismatch for newly created bills).
-    const billId = editingBill?.id ?? generateUUID();
-    let receiptPath = editingBill?.receiptImage;
-    if (receiptFile) {
-      const savedPath = await saveReceiptImage(receiptFile, billId);
-      if (savedPath) {
-        receiptPath = savedPath;
-      } else {
-        toast.error("Receipt could not be saved");
+      // Handle receipt image upload.
+      // Generate the bill id up front so the receipt's storage key matches the
+      // bill's actual id (avoids a path/id mismatch for newly created bills).
+      const billId = editingBill?.id ?? generateUUID();
+      let receiptPath = editingBill?.receiptImage;
+      if (receiptFile) {
+        const savedPath = await saveReceiptImage(receiptFile, billId);
+        if (savedPath) {
+          receiptPath = savedPath;
+        } else {
+          toast.error("Receipt could not be saved");
+          receiptPath = undefined;
+        }
+      } else if (receiptRemoved) {
+        // User explicitly removed the existing receipt — purge the old object
+        // (OPFS file or S3 object) and clear the stored path.
+        if (editingBill?.receiptImage) {
+          await deleteReceiptImage(editingBill.receiptImage);
+        }
         receiptPath = undefined;
       }
-    } else if (receiptRemoved) {
-      // User explicitly removed the existing receipt — purge the old object
-      // (OPFS file or S3 object) and clear the stored path.
-      if (editingBill?.receiptImage) {
-        await deleteReceiptImage(editingBill.receiptImage);
+
+      const billData: Omit<Bill, "id"> = {
+        name: values.name.trim(),
+        date: values.date,
+        category: values.category as Category,
+        amount: values.amount,
+        currency: values.currency as Currency,
+        receiptImage: receiptPath,
+        payerId: values.payerId,
+        consumers: values.consumers.map((c) => ({
+          personId: c.personId,
+          share: c.share,
+        })),
+        claimerId: values.claimerId,
+        isNamedReceipt: values.isNamedReceipt,
+        claimStatus: values.claimStatus,
+        claimedAmount: values.claimedAmount,
+        claimedCurrency: values.claimedCurrency as Currency,
+      };
+
+      if (isEditing && editingBill) {
+        updateBill(editingBill.id, billData);
+        toast.success("Bill updated");
+      } else {
+        addBill(billData, billId);
+        toast.success("Bill added");
       }
-      receiptPath = undefined;
+      onOpenChange(false);
+    } finally {
+      setSubmitting(false);
     }
-
-    const billData: Omit<Bill, "id"> = {
-      name: values.name.trim(),
-      date: values.date,
-      category: values.category as Category,
-      amount: values.amount,
-      currency: values.currency as Currency,
-      receiptImage: receiptPath,
-      payerId: values.payerId,
-      consumers: values.consumers.map((c) => ({
-        personId: c.personId,
-        share: c.share,
-      })),
-      claimerId: values.claimerId,
-      isNamedReceipt: values.isNamedReceipt,
-      claimStatus: values.claimStatus,
-      claimedAmount: values.claimedAmount,
-      claimedCurrency: values.claimedCurrency as Currency,
-    };
-
-    if (isEditing && editingBill) {
-      updateBill(editingBill.id, billData);
-      toast.success("Bill updated");
-    } else {
-      addBill(billData, billId);
-      toast.success("Bill added");
-    }
-    onOpenChange(false);
   };
 
   if (persons.length === 0) {
@@ -636,10 +645,12 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
+              disabled={submitting}
             >
               Cancel
             </Button>
-            <Button type="submit">
+            <Button type="submit" disabled={submitting}>
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {isEditing ? "Save Changes" : "Add Bill"}
             </Button>
           </DialogFooter>

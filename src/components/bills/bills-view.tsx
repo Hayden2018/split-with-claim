@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Pencil, Trash2, Search, Lock, Unlock } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Lock, Unlock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,9 @@ export function BillsView() {
   const [dateTo, setDateTo] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [page, setPage] = useState(0);
+  // Bill id currently being deleted (receipt cleanup is async). Used to show
+  // a spinner on the delete button and prevent double-clicks.
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const personName = (id: string) =>
     persons.find((p) => p.id === id)?.name ?? "Unknown";
@@ -83,11 +86,16 @@ export function BillsView() {
   };
 
   const handleDelete = async (bill: Bill) => {
-    if (bill.receiptImage) {
-      await deleteReceiptImage(bill.receiptImage);
+    setDeletingId(bill.id);
+    try {
+      if (bill.receiptImage) {
+        await deleteReceiptImage(bill.receiptImage);
+      }
+      removeBill(bill.id);
+      toast.success("Bill deleted");
+    } finally {
+      setDeletingId(null);
     }
-    removeBill(bill.id);
-    toast.success("Bill deleted");
   };
 
   const handleToggleClaim = (bill: Bill) => {
@@ -238,8 +246,13 @@ export function BillsView() {
                           variant="ghost"
                           size="icon"
                           onClick={() => handleDelete(bill)}
+                          disabled={deletingId === bill.id}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          {deletingId === bill.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
                         </Button>
                       </TableCell>
                     </TableRow>
