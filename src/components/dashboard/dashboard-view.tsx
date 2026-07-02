@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   PieChart,
   Pie,
@@ -34,11 +34,28 @@ const CHART_COLORS = [
   "#65a30d",
 ];
 
+const MOBILE_PIE_PROPS = {
+  align: "center" as const,
+  layout: "horizontal" as const,
+  verticalAlign: "bottom" as const,
+};
+
 export function DashboardView() {
   const bills = useTripStore((s) => s.bills);
   const persons = useTripStore((s) => s.persons);
   const settlementCurrency = useTripStore((s) => s.exchangeRates.base);
   const exchangeRates = useTripStore((s) => s.exchangeRates);
+  const [compactCharts, setCompactCharts] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 639px)");
+    const sync = () => setCompactCharts(media.matches);
+
+    sync();
+    media.addEventListener("change", sync);
+
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   const balances = useMemo(
     () => calculateNetBalances(bills, persons, exchangeRates),
@@ -135,7 +152,7 @@ export function DashboardView() {
             <CardTitle>Total Payments by Payer</CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={250}>
+            <ResponsiveContainer width="100%" height={compactCharts ? 220 : 250}>
               <PieChart>
                 <Pie
                   data={paymentsData}
@@ -143,8 +160,8 @@ export function DashboardView() {
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  outerRadius={80}
-                  label={(entry) => `${entry.name}: ${entry.value}`}
+                  outerRadius={compactCharts ? 60 : 80}
+                  label={compactCharts ? false : (entry) => `${entry.name}: ${entry.value}`}
                 >
                   {paymentsData.map((_, idx) => (
                     <Cell
@@ -158,7 +175,7 @@ export function DashboardView() {
                     formatCurrency(Number(value), settlementCurrency)
                   }
                 />
-                <Legend />
+                <Legend {...(compactCharts ? MOBILE_PIE_PROPS : {})} />
               </PieChart>
             </ResponsiveContainer>
           </CardContent>
@@ -170,7 +187,7 @@ export function DashboardView() {
             <CardTitle>Total Consumption by Person</CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={250}>
+            <ResponsiveContainer width="100%" height={compactCharts ? 220 : 250}>
               <PieChart>
                 <Pie
                   data={consumptionData}
@@ -178,8 +195,8 @@ export function DashboardView() {
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  outerRadius={80}
-                  label={(entry) => `${entry.name}: ${entry.value}`}
+                  outerRadius={compactCharts ? 60 : 80}
+                  label={compactCharts ? false : (entry) => `${entry.name}: ${entry.value}`}
                 >
                   {consumptionData.map((_, idx) => (
                     <Cell
@@ -193,7 +210,7 @@ export function DashboardView() {
                     formatCurrency(Number(value), settlementCurrency)
                   }
                 />
-                <Legend />
+                <Legend {...(compactCharts ? MOBILE_PIE_PROPS : {})} />
               </PieChart>
             </ResponsiveContainer>
           </CardContent>
@@ -205,17 +222,20 @@ export function DashboardView() {
             <CardTitle>Daily Consumption</CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={250}>
+            <ResponsiveContainer width="100%" height={compactCharts ? 220 : 250}>
               <BarChart data={dailyConsumptionData}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" fontSize={12} />
-                <YAxis fontSize={12} />
+                <XAxis dataKey="date" fontSize={compactCharts ? 10 : 12} />
+                <YAxis hide={compactCharts} fontSize={12} />
                 <Tooltip
                   formatter={(value) =>
                     formatCurrency(Number(value), settlementCurrency)
                   }
                 />
-                <Legend />
+                <Legend
+                  verticalAlign="bottom"
+                  wrapperStyle={{ fontSize: compactCharts ? 11 : 12 }}
+                />
                 {persons.map((p, idx) => (
                   <Bar
                     key={p.id}
@@ -235,17 +255,20 @@ export function DashboardView() {
             <CardTitle>Daily Payments</CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={250}>
+            <ResponsiveContainer width="100%" height={compactCharts ? 220 : 250}>
               <BarChart data={dailyPaymentsData}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" fontSize={12} />
-                <YAxis fontSize={12} />
+                <XAxis dataKey="date" fontSize={compactCharts ? 10 : 12} />
+                <YAxis hide={compactCharts} fontSize={12} />
                 <Tooltip
                   formatter={(value) =>
                     formatCurrency(Number(value), settlementCurrency)
                   }
                 />
-                <Legend />
+                <Legend
+                  verticalAlign="bottom"
+                  wrapperStyle={{ fontSize: compactCharts ? 11 : 12 }}
+                />
                 {persons.map((p, idx) => (
                   <Bar
                     key={p.id}

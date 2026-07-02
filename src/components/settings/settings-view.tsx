@@ -276,8 +276,8 @@ export function SettingsView() {
           <div className="space-y-2">
             <p className="text-muted-foreground text-sm">1 {base} equals:</p>
             {CURRENCIES.filter((c) => c !== base).map((cur) => (
-              <div key={cur} className="flex items-center gap-2">
-                <Label className="w-16 text-sm">{cur}</Label>
+              <div key={cur} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Label className="text-sm sm:w-16">{cur}</Label>
                 <Input
                   type="number"
                   step="0.0001"
@@ -286,17 +286,19 @@ export function SettingsView() {
                   onChange={(e) =>
                     handleRateChange(cur, parseFloat(e.target.value) || 0)
                   }
-                  className="w-40"
+                  className="w-full sm:w-40"
                 />
               </div>
             ))}
-            <div className="flex items-center gap-2">
-              <Label className="w-16 text-sm">{base}</Label>
-              <Input type="number" value={1} disabled className="w-40" />
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Label className="text-sm sm:w-16">{base}</Label>
+              <Input type="number" value={1} disabled className="w-full sm:w-40" />
             </div>
           </div>
 
-          <Button onClick={handleSaveRates}>Save Exchange Rates</Button>
+          <Button onClick={handleSaveRates} className="w-full sm:w-auto">
+            Save Exchange Rates
+          </Button>
         </CardContent>
       </Card>
 
@@ -306,12 +308,12 @@ export function SettingsView() {
           <CardTitle>Data</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex gap-4">
-            <Button variant="outline" onClick={handleExport}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:gap-4">
+            <Button variant="outline" onClick={handleExport} className="w-full sm:w-auto">
               <Download className="mr-1 h-4 w-4" /> Export State
             </Button>
             {!isShared && (
-              <Button variant="outline" onClick={handleImportClick}>
+              <Button variant="outline" onClick={handleImportClick} className="w-full sm:w-auto">
                 <Upload className="mr-1 h-4 w-4" /> Import State
               </Button>
             )}
@@ -335,7 +337,7 @@ export function SettingsView() {
       {/* Reset — standalone, no card. Hidden on shared trips. */}
       {!isShared && (
         <Button
-          className="bg-red-600 text-white hover:bg-red-700"
+          className="w-full bg-red-600 text-white hover:bg-red-700 sm:w-auto"
           onClick={handleReset}
         >
           Reset All Data

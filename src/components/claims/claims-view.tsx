@@ -68,14 +68,14 @@ export function ClaimsView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-xl font-semibold">Claim Optimization</h2>
-        <div className="flex gap-2">
-          <Button onClick={handleGenerate} variant="outline">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button onClick={handleGenerate} variant="outline" className="w-full sm:w-auto">
             <Sparkles className="h-4 w-4" /> Generate Claim Strategy
           </Button>
           {visibleRecs.length > 0 && (
-            <Button onClick={handleApply}>
+            <Button onClick={handleApply} className="w-full sm:w-auto">
               <Check className="h-4 w-4" /> Apply Recommendations
             </Button>
           )}
@@ -87,7 +87,67 @@ export function ClaimsView() {
           <CardTitle>Current Claim Assignments</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
+          <div className="space-y-3 sm:hidden">
+            {bills.map((bill) => {
+              const claimedSettlement = bill.claimedAmount
+                ? toSettlement(
+                    bill.claimedAmount,
+                    bill.claimedCurrency,
+                    exchangeRates,
+                  )
+                : 0;
+              const amountSettlement = toSettlement(
+                bill.amount,
+                bill.currency,
+                exchangeRates,
+              );
+
+              return (
+                <Card key={bill.id} size="sm">
+                  <CardHeader className="gap-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <CardTitle className="text-sm">{bill.name}</CardTitle>
+                      {bill.claimStatus ? (
+                        <Badge>
+                          <Lock className="mr-1 h-3 w-3" /> Locked
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline">Open</Badge>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-2 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">Category</span>
+                      <Badge variant="secondary">{bill.category}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">Amount</span>
+                      <span className="text-right font-medium">
+                        {formatCurrency(amountSettlement, settlementCurrency)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">Claimer</span>
+                      <span className="text-right font-medium">
+                        {personName(bill.claimerId)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">Claimed</span>
+                      <span className="text-right font-medium">
+                        {bill.claimedAmount != null
+                          ? formatCurrency(claimedSettlement, settlementCurrency)
+                          : "—"}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+
+          <div className="hidden rounded-md border sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -161,7 +221,37 @@ export function ClaimsView() {
                 No mutable bills to optimize. All claims are locked.
               </p>
             ) : (
-              <div className="rounded-md border">
+              <div className="space-y-3 sm:hidden">
+                {visibleRecs.map((rec) => {
+                  const bill = bills.find((item) => item.id === rec.billId);
+                  if (!bill) return null;
+
+                  return (
+                    <Card key={rec.billId} size="sm">
+                      <CardHeader className="gap-2">
+                        <CardTitle className="text-sm">{bill.name}</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2 text-sm">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-muted-foreground">Suggested claimer</span>
+                          <span className="text-right font-medium">
+                            {personName(rec.claimerId)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-muted-foreground">Suggested amount</span>
+                          <span className="text-right font-medium">
+                            {formatCurrency(rec.claimedAmount, settlementCurrency)}
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+            {visibleRecs.length > 0 && (
+              <div className="hidden rounded-md border sm:block">
                 <Table>
                   <TableHeader>
                     <TableRow>

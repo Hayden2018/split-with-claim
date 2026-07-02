@@ -1,12 +1,29 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Pencil, Trash2, Search, Lock, Unlock, Loader2 } from "lucide-react";
+import {
+  Loader2,
+  Lock,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Unlock,
+} from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { BillForm } from "./bill-form";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -15,14 +32,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { EmptyState } from "@/components/shared/empty-state";
-import { BillForm } from "./bill-form";
-import { useTripStore } from "@/lib/store";
-import { deleteReceiptImage } from "@/lib/storage";
-import { formatCurrency, formatDate } from "@/lib/utils";
 import { toSettlement } from "@/lib/currency";
-import { CATEGORIES } from "@/lib/types";
-import type { Bill } from "@/lib/types";
+import { deleteReceiptImage } from "@/lib/storage";
+import { useTripStore } from "@/lib/store";
+import { CATEGORIES, type Bill } from "@/lib/types";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
 
@@ -40,9 +54,8 @@ export function BillsView() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(0);
-  // Bill id currently being deleted (receipt cleanup is async). Used to show
-  // a spinner on the delete button and prevent double-clicks.
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const personName = (id: string) =>
@@ -50,23 +63,27 @@ export function BillsView() {
 
   const filtered = useMemo(() => {
     return bills
-      .filter((b) => {
-        // Search
-        if (search && !b.name.toLowerCase().includes(search.toLowerCase()))
+      .filter((bill) => {
+        if (search && !bill.name.toLowerCase().includes(search.toLowerCase())) {
           return false;
-        // Date range
-        if (dateFrom && b.date < dateFrom) return false;
-        if (dateTo && b.date > dateTo) return false;
-        // Category
+        }
+        if (dateFrom && bill.date < dateFrom) {
+          return false;
+        }
+        if (dateTo && bill.date > dateTo) {
+          return false;
+        }
         if (
           selectedCategories.length > 0 &&
-          !selectedCategories.includes(b.category)
-        )
+          !selectedCategories.includes(bill.category)
+        ) {
           return false;
+        }
+
         return true;
       })
-      .sort((a, b) => b.date.localeCompare(a.date));
-  }, [bills, search, dateFrom, dateTo, selectedCategories]);
+      .sort((left, right) => right.date.localeCompare(left.date));
+  }, [bills, dateFrom, dateTo, search, selectedCategories]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -74,6 +91,10 @@ export function BillsView() {
     currentPage * PAGE_SIZE,
     (currentPage + 1) * PAGE_SIZE,
   );
+  const activeFilterCount =
+    Number(Boolean(dateFrom)) +
+    Number(Boolean(dateTo)) +
+    Number(selectedCategories.length > 0);
 
   const handleAdd = () => {
     setEditingBill(null);
@@ -107,22 +128,23 @@ export function BillsView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-xl font-semibold">Bills</h2>
-        <Button onClick={handleAdd}>
-          <Plus className="h-4 w-4" /> Add New Expense
+        <Button onClick={handleAdd} className="w-full sm:w-auto">
+          <Plus className="h-4 w-4" />
+          <span className="sm:hidden">Add Expense</span>
+          <span className="hidden sm:inline">Add New Expense</span>
         </Button>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="hidden flex-wrap items-center gap-2 sm:flex">
         <div className="relative">
           <Search className="text-muted-foreground absolute top-1/2 left-2 h-4 w-4 -translate-y-1/2" />
           <Input
             placeholder="Search bills..."
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
+            onChange={(event) => {
+              setSearch(event.target.value);
               setPage(0);
             }}
             className="w-48 pl-8"
@@ -132,8 +154,8 @@ export function BillsView() {
           type="date"
           placeholder="From"
           value={dateFrom}
-          onChange={(e) => {
-            setDateFrom(e.target.value);
+          onChange={(event) => {
+            setDateFrom(event.target.value);
             setPage(0);
           }}
           className="w-40"
@@ -142,19 +164,80 @@ export function BillsView() {
           type="date"
           placeholder="To"
           value={dateTo}
-          onChange={(e) => {
-            setDateTo(e.target.value);
+          onChange={(event) => {
+            setDateTo(event.target.value);
             setPage(0);
           }}
           className="w-40"
         />
         <CategoryMultiSelect
           selected={selectedCategories}
-          onChange={(cats) => {
-            setSelectedCategories(cats);
+          onChange={(categories) => {
+            setSelectedCategories(categories);
             setPage(0);
           }}
         />
+      </div>
+
+      <div className="space-y-2 sm:hidden">
+        <div className="relative">
+          <Search className="text-muted-foreground absolute top-1/2 left-2 h-4 w-4 -translate-y-1/2" />
+          <Input
+            placeholder="Search bills..."
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(0);
+            }}
+            className="w-full pl-8"
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full justify-between"
+          onClick={() => setShowFilters((current) => !current)}
+        >
+          <span>More Filters</span>
+          <span className="text-muted-foreground text-xs">
+            {activeFilterCount === 0
+              ? "Optional"
+              : `${activeFilterCount} active`}
+          </span>
+        </Button>
+        {showFilters && (
+          <div className="space-y-2 rounded-md border p-3">
+            <Input
+              type="date"
+              placeholder="From"
+              value={dateFrom}
+              onChange={(event) => {
+                setDateFrom(event.target.value);
+                setPage(0);
+              }}
+              className="w-full"
+            />
+            <Input
+              type="date"
+              placeholder="To"
+              value={dateTo}
+              onChange={(event) => {
+                setDateTo(event.target.value);
+                setPage(0);
+              }}
+              className="w-full"
+            />
+            <CategoryMultiSelect
+              selected={selectedCategories}
+              onChange={(categories) => {
+                setSelectedCategories(categories);
+                setPage(0);
+              }}
+              buttonClassName="w-full max-w-none"
+            />
+          </div>
+        )}
       </div>
 
       {bills.length === 0 ? (
@@ -170,7 +253,84 @@ export function BillsView() {
         />
       ) : (
         <>
-          <div className="rounded-md border">
+          <div className="space-y-3 sm:hidden">
+            {paged.map((bill) => {
+              const settlementAmount = toSettlement(
+                bill.amount,
+                bill.currency,
+                exchangeRates,
+              );
+
+              return (
+                <Card key={bill.id} size="sm">
+                  <CardHeader className="gap-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <CardTitle className="text-sm">{bill.name}</CardTitle>
+                        <p className="text-muted-foreground text-xs">
+                          {formatDate(bill.date)}
+                        </p>
+                      </div>
+                      <Badge variant={bill.claimStatus ? "default" : "outline"}>
+                        {bill.claimStatus ? "Locked" : "Open"}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-muted-foreground">Category</span>
+                      <Badge variant="secondary">{bill.category}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-muted-foreground">Payer</span>
+                      <span className="text-right font-medium">
+                        {personName(bill.payerId)}
+                      </span>
+                    </div>
+                    <div className="flex items-start justify-between gap-3 text-sm">
+                      <span className="text-muted-foreground">Amount</span>
+                      <div className="text-right font-medium">
+                        <div>{formatCurrency(bill.amount, bill.currency)}</div>
+                        {bill.currency !== settlementCurrency && (
+                          <div className="text-muted-foreground text-xs font-normal">
+                            ≈ {formatCurrency(settlementAmount, settlementCurrency)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                  <CardFooter className="gap-2">
+                    <div className="flex w-full gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => handleEdit(bill)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => handleDelete(bill)}
+                        disabled={deletingId === bill.id}
+                      >
+                        {deletingId === bill.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                        Delete
+                      </Button>
+                    </div>
+                  </CardFooter>
+                </Card>
+              );
+            })}
+          </div>
+
+          <div className="hidden rounded-md border sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -190,6 +350,7 @@ export function BillsView() {
                     bill.currency,
                     exchangeRates,
                   );
+
                   return (
                     <TableRow key={bill.id}>
                       <TableCell className="whitespace-nowrap">
@@ -204,11 +365,7 @@ export function BillsView() {
                         <div>{formatCurrency(bill.amount, bill.currency)}</div>
                         {bill.currency !== settlementCurrency && (
                           <div className="text-muted-foreground text-xs">
-                            ≈{" "}
-                            {formatCurrency(
-                              settlementAmount,
-                              settlementCurrency,
-                            )}
+                            ≈ {formatCurrency(settlementAmount, settlementCurrency)}
                           </div>
                         )}
                       </TableCell>
@@ -262,9 +419,8 @@ export function BillsView() {
             </Table>
           </div>
 
-          {/* Pagination */}
           {pageCount > 1 && (
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-muted-foreground text-sm">
                 Page {currentPage + 1} of {pageCount} ({filtered.length} bills)
               </p>
@@ -272,6 +428,7 @@ export function BillsView() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="flex-1 sm:flex-none"
                   disabled={currentPage === 0}
                   onClick={() => setPage(currentPage - 1)}
                 >
@@ -280,6 +437,7 @@ export function BillsView() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="flex-1 sm:flex-none"
                   disabled={currentPage >= pageCount - 1}
                   onClick={() => setPage(currentPage + 1)}
                 >
@@ -303,41 +461,49 @@ export function BillsView() {
 function CategoryMultiSelect({
   selected,
   onChange,
+  buttonClassName,
 }: {
   selected: string[];
   onChange: (cats: string[]) => void;
+  buttonClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Close on click outside / loss of focus.
   useEffect(() => {
     if (!open) return;
-    const handleClick = (e: MouseEvent) => {
+
+    const handleClick = (event: MouseEvent) => {
       if (
         containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current.contains(event.target as Node)
       ) {
         setOpen(false);
       }
     };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
     };
+
     document.addEventListener("mousedown", handleClick);
     document.addEventListener("keydown", handleKey);
+
     return () => {
       document.removeEventListener("mousedown", handleClick);
       document.removeEventListener("keydown", handleKey);
     };
   }, [open]);
 
-  const toggle = (cat: string) => {
-    if (selected.includes(cat)) {
-      onChange(selected.filter((c) => c !== cat));
-    } else {
-      onChange([...selected, cat]);
+  const toggle = (category: string) => {
+    if (selected.includes(category)) {
+      onChange(selected.filter((value) => value !== category));
+      return;
     }
+
+    onChange([...selected, category]);
   };
 
   const label =
@@ -350,24 +516,24 @@ function CategoryMultiSelect({
       <Button
         variant="outline"
         size="sm"
-        onClick={() => setOpen(!open)}
-        className="max-w-xs justify-start truncate"
+        onClick={() => setOpen((current) => !current)}
+        className={cn("max-w-xs justify-start truncate", buttonClassName)}
         title={label}
       >
         {label}
       </Button>
       {open && (
-        <div className="bg-popover absolute z-10 mt-1 w-48 rounded-md border p-2 shadow-md">
-          {CATEGORIES.map((cat) => (
+        <div className="bg-popover absolute z-10 mt-1 w-full min-w-48 rounded-md border p-2 shadow-md sm:w-48">
+          {CATEGORIES.map((category) => (
             <label
-              key={cat}
+              key={category}
               className="hover:bg-accent flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm"
             >
               <Checkbox
-                checked={selected.includes(cat)}
-                onCheckedChange={() => toggle(cat)}
+                checked={selected.includes(category)}
+                onCheckedChange={() => toggle(category)}
               />
-              {cat}
+              {category}
             </label>
           ))}
           <Button

@@ -87,41 +87,46 @@ export function AppShell() {
   };
 
   return (
-    <div className="bg-background text-foreground flex min-h-screen flex-col">
+    <div className="bg-background text-foreground flex min-h-screen flex-col pb-18 md:pb-0">
       {/* Header */}
       <header className="bg-card border-b">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-          <h1 className="text-lg font-semibold tracking-tight">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+          <h1 className="min-w-0 text-base font-semibold tracking-tight sm:text-lg">
             Split with Claim
           </h1>
           {dbEnabled && (
             <Button
               variant="outline"
+              size="sm"
               onClick={isShared ? handleCopyShareLink : handleShare}
               disabled={sharing || copying}
+              aria-label={isShared ? "Copy sharable link" : "Create sharable link"}
+              className="shrink-0"
             >
               {isShared ? (
-                <Copy className="mr-1 h-4 w-4" />
+                <Copy className="h-4 w-4 sm:mr-1" />
               ) : sharing ? (
-                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin sm:mr-1" />
               ) : (
-                <Link2 className="mr-1 h-4 w-4" />
+                <Link2 className="h-4 w-4 sm:mr-1" />
               )}
-              {isShared
-                ? copying
-                  ? "Copying link…"
-                  : "Copy Sharable Link"
-                : sharing
-                  ? "Creating link…"
-                  : "Create Sharable Link"}
+              <span className="sr-only sm:not-sr-only sm:inline">
+                {isShared
+                  ? copying
+                    ? "Copying link…"
+                    : "Copy Sharable Link"
+                  : sharing
+                    ? "Creating link…"
+                    : "Create Sharable Link"}
+              </span>
             </Button>
           )}
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 md:flex-row">
-        {/* Sidebar nav */}
-        <nav className="flex shrink-0 gap-1 overflow-x-auto md:w-48 md:flex-col md:overflow-visible">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 md:flex-row md:gap-6 md:py-6">
+        {/* Desktop sidebar nav */}
+        <nav className="hidden shrink-0 gap-1 md:flex md:w-48 md:flex-col md:overflow-visible">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
@@ -129,6 +134,7 @@ export function AppShell() {
               <button
                 key={item.id}
                 onClick={() => setView(item.id)}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                   active
@@ -152,6 +158,32 @@ export function AppShell() {
           {view === "settings" && <SettingsView />}
         </main>
       </div>
+
+      <nav className="bg-card/95 supports-backdrop-filter:bg-card/80 fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur md:hidden">
+        <div className="mx-auto flex max-w-7xl items-stretch px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setView(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[11px] font-medium transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -107,7 +107,6 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
     control,
     handleSubmit,
     reset,
-    watch,
     setValue,
     formState: { errors },
   } = useForm<BillFormValues, unknown, BillFormOutput>({
@@ -133,12 +132,31 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
     name: "consumers",
   });
 
-  const watchedAmount = watch("amount") as number;
-  const watchedCurrency = watch("currency") as Currency;
-  const watchedIsNamed = watch("isNamedReceipt") as boolean;
-  const watchedPayerId = watch("payerId") as string;
-  const watchedClaimStatus = watch("claimStatus") as boolean;
-  const watchedConsumers = watch("consumers") as { share: number }[];
+  const watchedAmount =
+    (useWatch({ control, name: "amount" }) as number | undefined) ?? 0;
+  const watchedCategory =
+    (useWatch({ control, name: "category" }) as Category | undefined) ??
+    "Meals";
+  const watchedCurrency =
+    (useWatch({ control, name: "currency" }) as Currency | undefined) ??
+    settlementCurrency;
+  const watchedIsNamed =
+    (useWatch({ control, name: "isNamedReceipt" }) as boolean | undefined) ??
+    false;
+  const watchedPayerId =
+    (useWatch({ control, name: "payerId" }) as string | undefined) ?? "";
+  const watchedClaimerId =
+    (useWatch({ control, name: "claimerId" }) as string | undefined) ?? "";
+  const watchedClaimStatus =
+    (useWatch({ control, name: "claimStatus" }) as boolean | undefined) ??
+    false;
+  const watchedClaimedCurrency =
+    (useWatch({ control, name: "claimedCurrency" }) as Currency | undefined) ??
+    settlementCurrency;
+  const watchedConsumers =
+    (useWatch({ control, name: "consumers" }) as
+      | { personId?: string; share: number }[]
+      | undefined) ?? [];
 
   const consumerSum = (watchedConsumers ?? []).reduce(
     (acc, c) => acc + (Number(c.share) || 0),
@@ -149,6 +167,10 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
 
   // Load editing bill into form.
   useEffect(() => {
+    if (!open) return;
+
+    let cancelled = false;
+
     if (open && editingBill) {
       reset({
         name: editingBill.name,
@@ -167,14 +189,21 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
         claimedCurrency: editingBill.claimedCurrency,
         claimStatus: editingBill.claimStatus,
       });
-      // Load existing receipt preview.
-      if (editingBill.receiptImage) {
-        getReceiptURL(editingBill.receiptImage).then(setReceiptPreview);
-      } else {
-        setReceiptPreview(null);
-      }
-      setReceiptRemoved(false);
-    } else if (open) {
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setReceiptFile(null);
+        setReceiptRemoved(false);
+        if (editingBill.receiptImage) {
+          void getReceiptURL(editingBill.receiptImage).then((url) => {
+            if (!cancelled) {
+              setReceiptPreview(url);
+            }
+          });
+        } else {
+          setReceiptPreview(null);
+        }
+      });
+    } else {
       reset({
         name: "",
         date: todayISO(),
@@ -189,10 +218,17 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
         claimedCurrency: settlementCurrency,
         claimStatus: false,
       });
-      setReceiptFile(null);
-      setReceiptPreview(null);
-      setReceiptRemoved(false);
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setReceiptFile(null);
+        setReceiptPreview(null);
+        setReceiptRemoved(false);
+      });
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [open, editingBill, reset, settlementCurrency]);
 
   // Named receipt: force claimerId = payerId.
@@ -352,7 +388,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
               </div>
 
               {/* Date & Category */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="date">Date</Label>
                   <Input id="date" type="date" {...register("date")} />
@@ -365,7 +401,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                 <div className="space-y-1.5">
                   <Label>Category</Label>
                   <CategorySelect
-                    value={watch("category")}
+                    value={watchedCategory}
                     onChange={(v) =>
                       setValue("category", v, { shouldValidate: true })
                     }
@@ -379,7 +415,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
               </div>
 
               {/* Amount & Currency */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="amount">Amount</Label>
                   <Input
@@ -397,7 +433,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                 <div className="space-y-1.5">
                   <Label>Currency</Label>
                   <CurrencySelect
-                    value={watch("currency")}
+                    value={watchedCurrency}
                     onChange={(v) =>
                       setValue("currency", v, { shouldValidate: true })
                     }
@@ -406,11 +442,11 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
               </div>
 
               {/* Payer & Claimer */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label>Payer</Label>
                   <PersonSelect
-                    value={watch("payerId")}
+                    value={watchedPayerId}
                     onChange={(v) =>
                       setValue("payerId", v, { shouldValidate: true })
                     }
@@ -424,7 +460,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                 <div className="space-y-1.5">
                   <Label>Claimer</Label>
                   <PersonSelect
-                    value={watch("claimerId") ?? ""}
+                    value={watchedClaimerId}
                     onChange={(v) =>
                       setValue("claimerId", v, { shouldValidate: true })
                     }
@@ -440,7 +476,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
               </div>
 
               {/* Named receipt */}
-              <div className="flex items-center gap-3 rounded-md border p-3">
+              <div className="flex items-start gap-3 rounded-md border p-3">
                 <Switch
                   id="namedReceipt"
                   checked={watchedIsNamed}
@@ -461,12 +497,12 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
               <div className="space-y-1.5">
                 <Label>Receipt Image</Label>
                 {receiptPreview ? (
-                  <div className="relative inline-block">
+                  <div className="relative inline-block max-w-full">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={receiptPreview}
                       alt="Receipt preview"
-                      className="max-h-40 rounded-md border"
+                      className="max-h-40 max-w-full rounded-md border object-contain"
                     />
                     <Button
                       type="button"
@@ -482,6 +518,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                   <Button
                     type="button"
                     variant="outline"
+                    className="w-full sm:w-auto"
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <Upload className="h-4 w-4" /> Upload Receipt
@@ -505,13 +542,14 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
             <div className="space-y-4">
               {/* Consumers */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <Label>Consumers</Label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="flex-1 sm:flex-none"
                       onClick={handleEqualSplit}
                       disabled={persons.length < 2}
                       hidden={persons.length < 2}
@@ -523,6 +561,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="flex-1 sm:flex-none"
                         onClick={handleAddConsumer}
                       >
                         <Plus className="h-4 w-4" /> Add
@@ -534,37 +573,45 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                   const consumerIds = (watchedConsumers ?? [])
                     .map((c) => (c as { personId?: string }).personId)
                     .filter(Boolean) as string[];
+                  const consumerPersonId =
+                    (watchedConsumers?.[idx] as { personId?: string } | undefined)
+                      ?.personId ?? "";
                   return (
-                  <div key={field.id} className="flex items-center gap-2">
-                    <PersonSelect
-                      value={watch(`consumers.${idx}.personId`)}
-                      onChange={(v) =>
-                        setValue(`consumers.${idx}.personId`, v, {
-                          shouldValidate: true,
-                        })
-                      }
-                      excludeIds={consumerIds}
-                    />
-                    <Input
-                      type="number"
-                      step="0.01"
-                      className="w-24 shrink-0"
-                      placeholder="Share"
-                      {...register(`consumers.${idx}.share`)}
-                    />
-                    <span className="text-muted-foreground shrink-0 text-xs">
-                      {watchedCurrency}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="shrink-0"
-                      onClick={() => remove(idx)}
+                    <div
+                      key={field.id}
+                      className="space-y-3 rounded-md border p-3 sm:flex sm:items-center sm:gap-2 sm:space-y-0 sm:border-0 sm:p-0"
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                      <PersonSelect
+                        value={consumerPersonId}
+                        onChange={(v) =>
+                          setValue(`consumers.${idx}.personId`, v, {
+                            shouldValidate: true,
+                          })
+                        }
+                        excludeIds={consumerIds}
+                      />
+                      <div className="flex items-center gap-2 sm:w-auto">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          className="min-w-0 flex-1 sm:w-24 sm:flex-none"
+                          placeholder="Share"
+                          {...register(`consumers.${idx}.share`)}
+                        />
+                        <span className="text-muted-foreground shrink-0 text-xs">
+                          {watchedCurrency}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          onClick={() => remove(idx)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
                   );
                 })}
                 {errors.consumers && (
@@ -603,7 +650,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
               </div>
 
               {/* Claim amount & currency */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="claimedAmount">Claimed Amount</Label>
                   <Input
@@ -616,7 +663,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                 <div className="space-y-1.5">
                   <Label>Claimed Currency</Label>
                   <CurrencySelect
-                    value={watch("claimedCurrency")}
+                    value={watchedClaimedCurrency}
                     onChange={(v) =>
                       setValue("claimedCurrency", v, {
                         shouldValidate: true,
@@ -627,7 +674,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
               </div>
 
               {/* Lock claim */}
-              <div className="flex items-center gap-3 rounded-md border p-3">
+              <div className="flex items-start gap-3 rounded-md border p-3">
                 <Checkbox
                   id="claimStatus"
                   checked={watchedClaimStatus}

@@ -10,6 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
   Table,
   TableBody,
   TableCell,
@@ -72,9 +79,9 @@ export function ParticipantsView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-xl font-semibold">Participants</h2>
-        <Button onClick={handleAdd}>
+        <Button onClick={handleAdd} className="w-full sm:w-auto">
           <Plus className="h-4 w-4" /> Add Participant
         </Button>
       </div>
@@ -94,7 +101,7 @@ export function ParticipantsView() {
         <>
           {/* Budget tracking */}
           <div className="space-y-3">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between gap-3 rounded-md border p-3 sm:justify-start sm:border-0 sm:p-0">
               <span
                 className={`text-sm ${budgetMode === "confirmed" ? "font-semibold" : "text-muted-foreground"}`}
               >
@@ -113,7 +120,62 @@ export function ParticipantsView() {
               </span>
             </div>
 
-            <div className="rounded-md border">
+            <div className="space-y-3 sm:hidden">
+              {persons.map((person) => {
+                const budget = budgetData.find((b) => b.personId === person.id);
+                if (!budget) return null;
+
+                return (
+                  <Card key={person.id} size="sm">
+                    <CardHeader className="gap-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <CardTitle className="text-sm">{person.name}</CardTitle>
+                        </div>
+                        <Badge variant="outline">{person.limits.limitMode}</Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      {CATEGORIES.map((cat) => {
+                        const categoryBudget = budget.categories[cat];
+                        return (
+                          <div
+                            key={cat}
+                            className="flex items-start justify-between gap-3 text-sm"
+                          >
+                            <span className="text-muted-foreground">{cat}</span>
+                            <div className="text-right text-xs">
+                              <div>
+                                {formatCurrency(
+                                  categoryBudget.consumed,
+                                  settlementCurrency,
+                                )}
+                              </div>
+                              <div className="text-muted-foreground">
+                                / {formatCurrency(categoryBudget.limit, settlementCurrency)}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </CardContent>
+                    <CardFooter className="justify-between gap-3 text-sm">
+                      <span className="font-medium">Total</span>
+                      <div className="text-right text-xs font-medium">
+                        <div>
+                          {formatCurrency(budget.totalConsumed, settlementCurrency)}
+                        </div>
+                        <div className="text-muted-foreground">
+                          / {formatCurrency(budget.totalLimit, settlementCurrency)}
+                        </div>
+                      </div>
+                    </CardFooter>
+                  </Card>
+                );
+              })}
+            </div>
+
+            <div className="hidden rounded-md border sm:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -177,7 +239,44 @@ export function ParticipantsView() {
           </div>
 
           {/* Person list with edit/delete */}
-          <div className="rounded-md border">
+          <div className="space-y-3 sm:hidden">
+            {persons.map((person) => (
+              <Card key={person.id} size="sm">
+                <CardHeader className="gap-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <CardTitle className="text-sm">{person.name}</CardTitle>
+                    <Badge variant="secondary">{person.limits.limitMode}</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Limit currency</span>
+                    <span className="font-medium">{person.limits.limitCurrency}</span>
+                  </div>
+                </CardContent>
+                <CardFooter className="gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => handleEdit(person)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => handleDelete(person)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+
+          <div className="hidden rounded-md border sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -314,12 +413,13 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Limit Mode</Label>
               <div className="flex gap-2">
                 <Button
                   type="button"
+                  className="flex-1"
                   variant={limitMode === "daily" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setLimitMode("daily")}
@@ -328,6 +428,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
                 </Button>
                 <Button
                   type="button"
+                  className="flex-1"
                   variant={limitMode === "trip" ? "default" : "outline"}
                   size="sm"
                   onClick={() => setLimitMode("trip")}
@@ -357,22 +458,24 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
               Default 0 = no claim allowed for that category.
             </p>
             {CATEGORIES.map((cat) => (
-              <div key={cat} className="flex items-center gap-2">
-                <Label className="w-32 text-sm">{cat}</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={categoryLimits[cat]}
-                  onChange={(e) =>
-                    setCategoryLimits({
-                      ...categoryLimits,
-                      [cat]: parseFloat(e.target.value) || 0,
-                    })
-                  }
-                  className="w-32"
-                />
-                <span className="text-muted-foreground text-xs">
+              <div key={cat} className="space-y-1 rounded-md border p-3 sm:space-y-0 sm:border-0 sm:p-0">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
+                  <Label className="text-sm sm:w-32">{cat}</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={categoryLimits[cat]}
+                    onChange={(e) =>
+                      setCategoryLimits({
+                        ...categoryLimits,
+                        [cat]: parseFloat(e.target.value) || 0,
+                      })
+                    }
+                    className="w-full sm:w-32"
+                  />
+                </div>
+                <span className="text-muted-foreground text-xs sm:ml-[8.5rem]">
                   ≈{" "}
                   {formatCurrency(
                     toSettlement(
