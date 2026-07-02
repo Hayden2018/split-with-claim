@@ -9,13 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -34,12 +28,7 @@ import {
 import { CurrencySelect } from "@/components/shared/selects";
 import { EmptyState } from "@/components/shared/empty-state";
 import { useTripStore, defaultLimits } from "@/lib/store";
-import {
-  CATEGORIES,
-  type Category,
-  type Currency,
-  type Person,
-} from "@/lib/types";
+import { CATEGORIES, type Category, type Currency, type Person } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils";
 import { toSettlement } from "@/lib/currency";
 import { calculateBudgetUsage, type BudgetMode } from "@/lib/budget";
@@ -53,14 +42,9 @@ export function ParticipantsView() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingPerson, setEditingPerson] = useState<Person | null>(null);
-  const [budgetMode, setBudgetMode] = useState<BudgetMode>("confirmed");
+  const [budgetMode, setBudgetMode] = useState<BudgetMode>("planned");
 
-  const budgetData = calculateBudgetUsage(
-    persons,
-    bills,
-    exchangeRates,
-    budgetMode,
-  );
+  const budgetData = calculateBudgetUsage(persons, bills, exchangeRates, budgetMode);
 
   const handleAdd = () => {
     setEditingPerson(null);
@@ -103,23 +87,22 @@ export function ParticipantsView() {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3 rounded-md border p-3 sm:justify-start sm:border-0 sm:p-0">
               <span
-                className={`text-sm ${budgetMode === "confirmed" ? "font-semibold" : "text-muted-foreground"}`}
-              >
-                Confirmed
-              </span>
-              <Switch
-                checked={budgetMode === "planned"}
-                onCheckedChange={(v) =>
-                  setBudgetMode(v ? "planned" : "confirmed")
-                }
-              />
-              <span
                 className={`text-sm ${budgetMode === "planned" ? "font-semibold" : "text-muted-foreground"}`}
               >
-                Planned
+                Planned Claim
+              </span>
+              <Switch
+                checked={budgetMode === "confirmed"}
+                onCheckedChange={(v) => setBudgetMode(v ? "confirmed" : "planned")}
+              />
+              <span
+                className={`text-sm ${budgetMode === "confirmed" ? "font-semibold" : "text-muted-foreground"}`}
+              >
+                Confirmed Claim
               </span>
             </div>
 
+            {/* Mobile cards */}
             <div className="space-y-3 sm:hidden">
               {persons.map((person) => {
                 const budget = budgetData.find((b) => b.personId === person.id);
@@ -139,17 +122,11 @@ export function ParticipantsView() {
                       {CATEGORIES.map((cat) => {
                         const categoryBudget = budget.categories[cat];
                         return (
-                          <div
-                            key={cat}
-                            className="flex items-start justify-between gap-3 text-sm"
-                          >
+                          <div key={cat} className="flex items-start justify-between gap-3 text-sm">
                             <span className="text-muted-foreground">{cat}</span>
                             <div className="text-right text-xs">
                               <div>
-                                {formatCurrency(
-                                  categoryBudget.consumed,
-                                  settlementCurrency,
-                                )}
+                                {formatCurrency(categoryBudget.consumed, settlementCurrency)}
                               </div>
                               <div className="text-muted-foreground">
                                 / {formatCurrency(categoryBudget.limit, settlementCurrency)}
@@ -158,41 +135,52 @@ export function ParticipantsView() {
                           </div>
                         );
                       })}
-                    </CardContent>
-                    <CardFooter className="justify-between gap-3 text-sm">
-                      <span className="font-medium">Total</span>
-                      <div className="text-right text-xs font-medium">
-                        <div>
-                          {formatCurrency(budget.totalConsumed, settlementCurrency)}
-                        </div>
-                        <div className="text-muted-foreground">
-                          / {formatCurrency(budget.totalLimit, settlementCurrency)}
-                        </div>
+                      <div className="flex items-center justify-between gap-3 border-t pt-2 text-sm">
+                        <span className="text-muted-foreground">Limit currency</span>
+                        <span className="font-medium">{person.limits.limitCurrency}</span>
                       </div>
+                    </CardContent>
+                    <CardFooter className="gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => handleEdit(person)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => handleDelete(person)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </Button>
                     </CardFooter>
                   </Card>
                 );
               })}
             </div>
 
+            {/* Desktop table */}
             <div className="hidden rounded-md border sm:block">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Person</TableHead>
+                    <TableHead>Limit Currency</TableHead>
                     {CATEGORIES.map((cat) => (
                       <TableHead key={cat} className="text-right">
                         {cat}
                       </TableHead>
                     ))}
-                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {persons.map((person) => {
-                    const budget = budgetData.find(
-                      (b) => b.personId === person.id,
-                    );
+                    const budget = budgetData.find((b) => b.personId === person.id);
                     if (!budget) return null;
                     return (
                       <TableRow key={person.id}>
@@ -202,33 +190,25 @@ export function ParticipantsView() {
                             {person.limits.limitMode}
                           </Badge>
                         </TableCell>
+                        <TableCell>{person.limits.limitCurrency}</TableCell>
                         {CATEGORIES.map((cat) => {
                           const c = budget.categories[cat];
                           return (
                             <TableCell key={cat} className="text-right text-xs">
-                              <div>
-                                {formatCurrency(c.consumed, settlementCurrency)}
-                              </div>
+                              <div>{formatCurrency(c.consumed, settlementCurrency)}</div>
                               <div className="text-muted-foreground">
                                 / {formatCurrency(c.limit, settlementCurrency)}
                               </div>
                             </TableCell>
                           );
                         })}
-                        <TableCell className="text-right text-xs font-medium">
-                          <div>
-                            {formatCurrency(
-                              budget.totalConsumed,
-                              settlementCurrency,
-                            )}
-                          </div>
-                          <div className="text-muted-foreground">
-                            /{" "}
-                            {formatCurrency(
-                              budget.totalLimit,
-                              settlementCurrency,
-                            )}
-                          </div>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="icon" onClick={() => handleEdit(person)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={() => handleDelete(person)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </TableCell>
                       </TableRow>
                     );
@@ -237,94 +217,10 @@ export function ParticipantsView() {
               </Table>
             </div>
           </div>
-
-          {/* Person list with edit/delete */}
-          <div className="space-y-3 sm:hidden">
-            {persons.map((person) => (
-              <Card key={person.id} size="sm">
-                <CardHeader className="gap-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <CardTitle className="text-sm">{person.name}</CardTitle>
-                    <Badge variant="secondary">{person.limits.limitMode}</Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-muted-foreground">Limit currency</span>
-                    <span className="font-medium">{person.limits.limitCurrency}</span>
-                  </div>
-                </CardContent>
-                <CardFooter className="gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => handleEdit(person)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" /> Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => handleDelete(person)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
-
-          <div className="hidden rounded-md border sm:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Limit Mode</TableHead>
-                  <TableHead>Limit Currency</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {persons.map((person) => (
-                  <TableRow key={person.id}>
-                    <TableCell className="font-medium">{person.name}</TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">
-                        {person.limits.limitMode}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{person.limits.limitCurrency}</TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleEdit(person)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(person)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
         </>
       )}
 
-      <PersonForm
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        editingPerson={editingPerson}
-      />
+      <PersonForm open={formOpen} onOpenChange={setFormOpen} editingPerson={editingPerson} />
     </div>
   );
 }
@@ -343,11 +239,10 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
 
   const [name, setName] = useState("");
   const [limitMode, setLimitMode] = useState<"daily" | "trip">("daily");
-  const [limitCurrency, setLimitCurrency] =
-    useState<Currency>(settlementCurrency);
-  const [categoryLimits, setCategoryLimits] = useState<
-    Record<Category, number>
-  >(defaultLimits(settlementCurrency).categoryLimits);
+  const [limitCurrency, setLimitCurrency] = useState<Currency>(settlementCurrency);
+  const [categoryLimits, setCategoryLimits] = useState<Record<Category, number>>(
+    defaultLimits(settlementCurrency).categoryLimits,
+  );
 
   // Sync form state whenever the dialog opens or editingPerson changes.
   useEffect(() => {
@@ -372,9 +267,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
       return;
     }
     const duplicate = persons.some(
-      (p) =>
-        p.name.toLowerCase() === name.trim().toLowerCase() &&
-        p.id !== editingPerson?.id,
+      (p) => p.name.toLowerCase() === name.trim().toLowerCase() && p.id !== editingPerson?.id,
     );
     if (duplicate) {
       toast.error("A participant with this name already exists");
@@ -397,9 +290,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {editingPerson ? "Edit Participant" : "Add Participant"}
-          </DialogTitle>
+          <DialogTitle>{editingPerson ? "Edit Participant" : "Add Participant"}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -445,10 +336,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
 
             <div className="space-y-1.5">
               <Label>Limit Currency</Label>
-              <CurrencySelect
-                value={limitCurrency}
-                onChange={setLimitCurrency}
-              />
+              <CurrencySelect value={limitCurrency} onChange={setLimitCurrency} />
             </div>
           </div>
 
@@ -458,7 +346,10 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
               Default 0 = no claim allowed for that category.
             </p>
             {CATEGORIES.map((cat) => (
-              <div key={cat} className="space-y-1 rounded-md border p-3 sm:space-y-0 sm:border-0 sm:p-0">
+              <div
+                key={cat}
+                className="space-y-1 rounded-md border p-3 sm:space-y-0 sm:border-0 sm:p-0"
+              >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
                   <Label className="text-sm sm:w-32">{cat}</Label>
                   <Input
@@ -495,9 +386,7 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit}>
-            {editingPerson ? "Save" : "Add"}
-          </Button>
+          <Button onClick={handleSubmit}>{editingPerson ? "Save" : "Add"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

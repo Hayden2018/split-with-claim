@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
+  ChevronUp,
   Loader2,
   Lock,
   Pencil,
@@ -15,13 +17,7 @@ import { BillForm } from "./bill-form";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
@@ -58,8 +54,7 @@ export function BillsView() {
   const [page, setPage] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const personName = (id: string) =>
-    persons.find((p) => p.id === id)?.name ?? "Unknown";
+  const personName = (id: string) => persons.find((p) => p.id === id)?.name ?? "Unknown";
 
   const filtered = useMemo(() => {
     return bills
@@ -73,10 +68,7 @@ export function BillsView() {
         if (dateTo && bill.date > dateTo) {
           return false;
         }
-        if (
-          selectedCategories.length > 0 &&
-          !selectedCategories.includes(bill.category)
-        ) {
+        if (selectedCategories.length > 0 && !selectedCategories.includes(bill.category)) {
           return false;
         }
 
@@ -87,14 +79,9 @@ export function BillsView() {
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
-  const paged = filtered.slice(
-    currentPage * PAGE_SIZE,
-    (currentPage + 1) * PAGE_SIZE,
-  );
+  const paged = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
   const activeFilterCount =
-    Number(Boolean(dateFrom)) +
-    Number(Boolean(dateTo)) +
-    Number(selectedCategories.length > 0);
+    Number(Boolean(dateFrom)) + Number(Boolean(dateTo)) + Number(selectedCategories.length > 0);
 
   const handleAdd = () => {
     setEditingBill(null);
@@ -121,9 +108,7 @@ export function BillsView() {
 
   const handleToggleClaim = (bill: Bill) => {
     toggleClaimStatus(bill.id);
-    toast.success(
-      bill.claimStatus ? "Claim unlocked" : "Claim locked (submitted)",
-    );
+    toast.success(bill.claimStatus ? "Claim unlocked" : "Claim locked (submitted)");
   };
 
   return (
@@ -192,52 +177,55 @@ export function BillsView() {
             className="w-full pl-8"
           />
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="w-full justify-between"
-          onClick={() => setShowFilters((current) => !current)}
-        >
-          <span>More Filters</span>
-          <span className="text-muted-foreground text-xs">
-            {activeFilterCount === 0
-              ? "Optional"
-              : `${activeFilterCount} active`}
-          </span>
-        </Button>
-        {showFilters && (
-          <div className="space-y-2 rounded-md border p-3">
-            <Input
-              type="date"
-              placeholder="From"
-              value={dateFrom}
-              onChange={(event) => {
-                setDateFrom(event.target.value);
-                setPage(0);
-              }}
-              className="w-full"
-            />
-            <Input
-              type="date"
-              placeholder="To"
-              value={dateTo}
-              onChange={(event) => {
-                setDateTo(event.target.value);
-                setPage(0);
-              }}
-              className="w-full"
-            />
-            <CategoryMultiSelect
-              selected={selectedCategories}
-              onChange={(categories) => {
-                setSelectedCategories(categories);
-                setPage(0);
-              }}
-              buttonClassName="w-full max-w-none"
-            />
-          </div>
-        )}
+        <div className="rounded-md border">
+          <button
+            type="button"
+            className="hover:bg-accent flex w-full items-center justify-between px-3 py-2 text-sm"
+            onClick={() => setShowFilters((current) => !current)}
+          >
+            <span>More Filters</span>
+            <span className="text-muted-foreground flex items-center gap-1 text-xs">
+              {activeFilterCount > 0 && `${activeFilterCount} active`}
+              {showFilters ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </span>
+          </button>
+          {showFilters && (
+            <div className="space-y-2 border-t px-3 pt-2 pb-3">
+              <Input
+                type="date"
+                placeholder="From"
+                value={dateFrom}
+                onChange={(event) => {
+                  setDateFrom(event.target.value);
+                  setPage(0);
+                }}
+                className="w-full"
+              />
+              <Input
+                type="date"
+                placeholder="To"
+                value={dateTo}
+                onChange={(event) => {
+                  setDateTo(event.target.value);
+                  setPage(0);
+                }}
+                className="w-full"
+              />
+              <CategoryMultiSelect
+                selected={selectedCategories}
+                onChange={(categories) => {
+                  setSelectedCategories(categories);
+                  setPage(0);
+                }}
+                buttonClassName="w-full max-w-none"
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {bills.length === 0 ? (
@@ -255,11 +243,7 @@ export function BillsView() {
         <>
           <div className="space-y-3 sm:hidden">
             {paged.map((bill) => {
-              const settlementAmount = toSettlement(
-                bill.amount,
-                bill.currency,
-                exchangeRates,
-              );
+              const settlementAmount = toSettlement(bill.amount, bill.currency, exchangeRates);
 
               return (
                 <Card key={bill.id} size="sm">
@@ -267,9 +251,7 @@ export function BillsView() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1">
                         <CardTitle className="text-sm">{bill.name}</CardTitle>
-                        <p className="text-muted-foreground text-xs">
-                          {formatDate(bill.date)}
-                        </p>
+                        <p className="text-muted-foreground text-xs">{formatDate(bill.date)}</p>
                       </div>
                       <Badge variant={bill.claimStatus ? "default" : "outline"}>
                         {bill.claimStatus ? "Locked" : "Open"}
@@ -283,9 +265,7 @@ export function BillsView() {
                     </div>
                     <div className="flex items-center justify-between gap-3 text-sm">
                       <span className="text-muted-foreground">Payer</span>
-                      <span className="text-right font-medium">
-                        {personName(bill.payerId)}
-                      </span>
+                      <span className="text-right font-medium">{personName(bill.payerId)}</span>
                     </div>
                     <div className="flex items-start justify-between gap-3 text-sm">
                       <span className="text-muted-foreground">Amount</span>
@@ -345,17 +325,11 @@ export function BillsView() {
               </TableHeader>
               <TableBody>
                 {paged.map((bill) => {
-                  const settlementAmount = toSettlement(
-                    bill.amount,
-                    bill.currency,
-                    exchangeRates,
-                  );
+                  const settlementAmount = toSettlement(bill.amount, bill.currency, exchangeRates);
 
                   return (
                     <TableRow key={bill.id}>
-                      <TableCell className="whitespace-nowrap">
-                        {formatDate(bill.date)}
-                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDate(bill.date)}</TableCell>
                       <TableCell className="font-medium">{bill.name}</TableCell>
                       <TableCell>
                         <Badge variant="secondary">{bill.category}</Badge>
@@ -392,11 +366,7 @@ export function BillsView() {
                         </Button>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleEdit(bill)}
-                        >
+                        <Button variant="ghost" size="icon" onClick={() => handleEdit(bill)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <Button
@@ -449,11 +419,7 @@ export function BillsView() {
         </>
       )}
 
-      <BillForm
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        editingBill={editingBill}
-      />
+      <BillForm open={formOpen} onOpenChange={setFormOpen} editingBill={editingBill} />
     </div>
   );
 }
@@ -474,10 +440,7 @@ function CategoryMultiSelect({
     if (!open) return;
 
     const handleClick = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
     };
@@ -506,10 +469,7 @@ function CategoryMultiSelect({
     onChange([...selected, category]);
   };
 
-  const label =
-    selected.length === 0
-      ? "All Categories"
-      : `Filtered: ${selected.join(", ")}`;
+  const label = selected.length === 0 ? "All Categories" : `Filtered: ${selected.join(", ")}`;
 
   return (
     <div ref={containerRef} className="relative">
