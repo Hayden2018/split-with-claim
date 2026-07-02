@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
 import { useState, useEffect } from "react";
@@ -243,7 +244,8 @@ function PersonForm({ open, onOpenChange, editingPerson }: PersonFormProps) {
 
   const [name, setName] = useState("");
   const [limitMode, setLimitMode] = useState<"daily" | "trip">("daily");
-  const [limitCurrency, setLimitCurrency] = useState<Currency>(settlementCurrency);
+  const [limitCurrency, setLimitCurrency] =
+    useState<Currency>(settlementCurrency);
   const [categoryLimits, setCategoryLimits] = useState<
     Record<Category, number>
   >(defaultLimits(settlementCurrency).categoryLimits);

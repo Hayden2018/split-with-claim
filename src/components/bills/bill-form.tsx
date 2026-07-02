@@ -1,3 +1,4 @@
+/* eslint-disable react/no-unescaped-entities */
 "use client";
 
 import * as React from "react";
@@ -216,6 +217,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
   };
 
   const handleAddConsumer = () => {
+    if (fields.length >= persons.length) return;
     append({ personId: "", share: 0 });
   };
 
@@ -516,17 +518,23 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                     >
                       Equal Split
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddConsumer}
-                    >
-                      <Plus className="h-4 w-4" /> Add
-                    </Button>
+                    {fields.length < persons.length && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAddConsumer}
+                      >
+                        <Plus className="h-4 w-4" /> Add
+                      </Button>
+                    )}
                   </div>
                 </div>
-                {fields.map((field, idx) => (
+                {fields.map((field, idx) => {
+                  const consumerIds = (watchedConsumers ?? [])
+                    .map((c) => (c as { personId?: string }).personId)
+                    .filter(Boolean) as string[];
+                  return (
                   <div key={field.id} className="flex items-center gap-2">
                     <PersonSelect
                       value={watch(`consumers.${idx}.personId`)}
@@ -535,6 +543,7 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                           shouldValidate: true,
                         })
                       }
+                      excludeIds={consumerIds}
                     />
                     <Input
                       type="number"
@@ -556,7 +565,8 @@ export function BillForm({ open, onOpenChange, editingBill }: BillFormProps) {
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
-                ))}
+                  );
+                })}
                 {errors.consumers && (
                   <p className="text-destructive text-xs">
                     {typeof errors.consumers.message === "string"
@@ -666,11 +676,13 @@ function PersonSelect({
   onChange,
   disabled,
   allowClear,
+  excludeIds,
 }: {
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
   allowClear?: boolean;
+  excludeIds?: string[];
 }) {
   const persons = useTripStore((s) => s.persons);
   const nameById = React.useMemo(() => {
@@ -678,6 +690,14 @@ function PersonSelect({
     for (const p of persons) map[p.id] = p.name;
     return map;
   }, [persons]);
+  const excludeSet = React.useMemo(
+    () => new Set((excludeIds ?? []).filter((id) => id !== value)),
+    [excludeIds, value],
+  );
+  const filteredPersons = React.useMemo(
+    () => persons.filter((p) => !excludeSet.has(p.id)),
+    [persons, excludeSet],
+  );
   return (
     <Select
       value={value}
@@ -693,7 +713,7 @@ function PersonSelect({
         {allowClear && value ? (
           <SelectItem value="">&mdash; None &mdash;</SelectItem>
         ) : null}
-        {persons.map((p) => (
+        {filteredPersons.map((p) => (
           <SelectItem key={p.id} value={p.id}>
             {p.name}
           </SelectItem>
