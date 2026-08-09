@@ -1,18 +1,19 @@
 import type { Bill, ExchangeRates, Person } from "./types";
-import { round2, toSettlement } from "./currency";
+import { round2 } from "./currency";
+import { computeBillEdges } from "./settlement";
 
 /**
  * Calculate net balance for every person (in settlement currency).
  * Positive = owed money; Negative = owes money.
  *
- * Corrected ledger formula (spec §3.2 had a dimensional bug):
- *   personalBurden = bill.amount - claimedAmount   (the un-reimbursed portion)
- *   balance[payer]   += bill.amount                 (payer fronted the full amount)
- *   balance[claimer] -= claimedAmount               (company reimburses claimer)
- *   balance[consumer] -= share * (personalBurden / bill.amount)
- *                       (each consumer owes their proportional share of the burden)
+ * Each bill is decomposed into directed obligations (see `computeBillEdges`
+ * in settlement.ts):
+ *   - every consumer owes the payer their share of the un-reimbursed burden
+ *   - a claimer who is not the payer owes the payer the claimed amount
  *
- * All amounts are converted to the settlement currency before accumulation.
+ * Because per-bill obligations are rounded with the remainder absorbed by one
+ * edge, each bill's books balance exactly and the global balances always sum
+ * to zero — so greedy settlement can fully clear everyone with no residual.
  */
 export function calculateNetBalances(
   bills: Bill[],
@@ -25,39 +26,10 @@ export function calculateNetBalances(
   }
 
   for (const bill of bills) {
-    const amount = toSettlement(bill.amount, bill.currency, exchangeRates);
-    const claimedAmount = bill.claimedAmount
-      ? toSettlement(bill.claimedAmount, bill.claimedCurrency, exchangeRates)
-      : 0;
-    const personalBurden = round2(amount - claimedAmount);
-
-    // Payer fronted the full amount.
-    balances.set(
-      bill.payerId,
-      round2((balances.get(bill.payerId) ?? 0) + amount),
-    );
-
-    // Claimer is reimbursed by the company (reduces their net).
-    if (claimedAmount > 0 && bill.claimerId) {
-      balances.set(
-        bill.claimerId,
-        round2((balances.get(bill.claimerId) ?? 0) - claimedAmount),
-      );
-    }
-
-    // Consumers owe their proportional share of the un-reimbursed burden.
-    const burdenRatio = bill.amount > 0 ? personalBurden / amount : 0;
-    for (const consumer of bill.consumers) {
-      const consumerShareSettlement = toSettlement(
-        consumer.share,
-        bill.currency,
-        exchangeRates,
-      );
-      const owed = round2(consumerShareSettlement * burdenRatio);
-      balances.set(
-        consumer.personId,
-        round2((balances.get(consumer.personId) ?? 0) - owed),
-      );
+    const { edges } = computeBillEdges(bill, exchangeRates);
+    for (const edge of edges) {
+      balances.set(edge.toId, round2((balances.get(edge.toId) ?? 0) + edge.amount));
+      balances.set(edge.fromId, round2((balances.get(edge.fromId) ?? 0) - edge.amount));
     }
   }
 
