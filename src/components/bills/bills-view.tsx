@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ChevronDown,
   ChevronUp,
   Loader2,
@@ -15,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { BillForm } from "./bill-form";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Pagination } from "@/components/shared/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,6 +40,9 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
 
+type SortKey = "date" | "amount";
+type SortDir = "asc" | "desc";
+
 export function BillsView() {
   const bills = useTripStore((s) => s.bills);
   const persons = useTripStore((s) => s.persons);
@@ -53,10 +60,24 @@ export function BillsView() {
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey>("date");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
 
   const personName = (id: string) => persons.find((p) => p.id === id)?.name ?? "Unknown";
 
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir((dir) => (dir === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
+    setPage(0);
+  };
+
   const filtered = useMemo(() => {
+    const dir = sortDir === "asc" ? 1 : -1;
+
     return bills
       .filter((bill) => {
         if (search && !bill.name.toLowerCase().includes(search.toLowerCase())) {
@@ -74,8 +95,15 @@ export function BillsView() {
 
         return true;
       })
-      .sort((left, right) => right.date.localeCompare(left.date));
-  }, [bills, dateFrom, dateTo, search, selectedCategories]);
+      .sort((left, right) => {
+        if (sortKey === "amount") {
+          const leftAmount = toSettlement(left.amount, left.currency, exchangeRates);
+          const rightAmount = toSettlement(right.amount, right.currency, exchangeRates);
+          return (leftAmount - rightAmount) * dir;
+        }
+        return left.date.localeCompare(right.date) * dir;
+      });
+  }, [bills, dateFrom, dateTo, search, selectedCategories, sortKey, sortDir, exchangeRates]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -314,11 +342,29 @@ export function BillsView() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
+                  <TableHead>
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("date")}
+                      className="flex cursor-pointer items-center gap-1"
+                    >
+                      Date
+                      <SortIcon active={sortKey === "date"} dir={sortDir} />
+                    </button>
+                  </TableHead>
                   <TableHead>Expense Name</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead>Payer</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("amount")}
+                      className="ml-auto flex cursor-pointer items-center gap-1"
+                    >
+                      Amount
+                      <SortIcon active={sortKey === "amount"} dir={sortDir} />
+                    </button>
+                  </TableHead>
                   <TableHead>Claim</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -390,30 +436,8 @@ export function BillsView() {
           </div>
 
           {pageCount > 1 && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-muted-foreground text-sm">
-                Page {currentPage + 1} of {pageCount} ({filtered.length} bills)
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 sm:flex-none"
-                  disabled={currentPage === 0}
-                  onClick={() => setPage(currentPage - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 sm:flex-none"
-                  disabled={currentPage >= pageCount - 1}
-                  onClick={() => setPage(currentPage + 1)}
-                >
-                  Next
-                </Button>
-              </div>
+            <div className="flex items-center justify-end">
+              <Pagination pageCount={pageCount} currentPage={currentPage} onPageChange={setPage} />
             </div>
           )}
         </>
@@ -510,5 +534,17 @@ function CategoryMultiSelect({
         </div>
       )}
     </div>
+  );
+}
+
+/** Sort indicator for table headers. */
+function SortIcon({ active, dir }: { active: boolean; dir: SortDir }) {
+  if (!active) {
+    return <ArrowUpDown className="text-muted-foreground h-3.5 w-3.5 opacity-60" />;
+  }
+  return dir === "asc" ? (
+    <ArrowUp className="h-3.5 w-3.5" />
+  ) : (
+    <ArrowDown className="h-3.5 w-3.5" />
   );
 }
