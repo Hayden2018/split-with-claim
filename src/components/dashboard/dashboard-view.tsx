@@ -389,9 +389,10 @@ export function DashboardView() {
                   <TableRow>
                     <TableHead>Date</TableHead>
                     <TableHead>Bill</TableHead>
-                    <TableHead>Category</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Payer</TableHead>
                     <TableHead className="text-right">Claimed</TableHead>
+                    <TableHead>Claimer</TableHead>
                     {orientedColumns.map((col) => (
                       <TableHead
                         key={pairKey(col.aId, col.bId)}
@@ -409,7 +410,6 @@ export function DashboardView() {
                         {formatDate(row.date)}
                       </TableCell>
                       <TableCell className="max-w-[14rem] truncate">{row.billName}</TableCell>
-                      <TableCell className="text-muted-foreground">{row.category}</TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         {formatCurrency(row.amount, settlementCurrency)}
                         {row.originalCurrency !== settlementCurrency && (
@@ -418,9 +418,17 @@ export function DashboardView() {
                           </span>
                         )}
                       </TableCell>
+                      <TableCell className="text-muted-foreground whitespace-nowrap">
+                        {personName(persons, row.payerId)}
+                      </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         {row.claimedAmount > 0
                           ? formatCurrency(row.claimedAmount, settlementCurrency)
+                          : "–"}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground whitespace-nowrap">
+                        {row.claimedAmount > 0 && row.claimerId
+                          ? personName(persons, row.claimerId)
                           : "–"}
                       </TableCell>
                       {orientedColumns.map((col) => {
@@ -439,7 +447,7 @@ export function DashboardView() {
                 </TableBody>
                 <TableFooter>
                   <TableRow>
-                    <TableCell colSpan={5}>Total</TableCell>
+                    <TableCell colSpan={6}>Total</TableCell>
                     {orientedColumns.map((col) => (
                       <TableCell
                         key={pairKey(col.aId, col.bId)}

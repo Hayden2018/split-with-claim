@@ -22,6 +22,8 @@ export interface SettlementDetailRow {
   /** Bill amount in its original currency (for display). */
   originalAmount: number;
   originalCurrency: Currency;
+  /** Person who fronted the bill. */
+  payerId: string;
   /** Claimed amount in the settlement currency (0 if none). */
   claimedAmount: number;
   claimerId?: string;
@@ -125,6 +127,7 @@ export function computeSettlementDetails(
       amount,
       originalAmount: bill.amount,
       originalCurrency: bill.currency,
+      payerId: bill.payerId,
       claimedAmount,
       claimerId: bill.claimerId,
       hasEffect,
