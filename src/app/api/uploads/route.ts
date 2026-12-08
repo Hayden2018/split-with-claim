@@ -13,7 +13,7 @@
  *
  * Deletes a previously uploaded receipt object from S3. The full public URL
  * is passed as a query param; the handler extracts the key and verifies it
- * belongs to this bucket before deleting, so arbitrary keys cannot be purged.
+ * belongs to this bucket's `receipts/` prefix before deleting.
  *
  * Both methods are disabled (404) when NEXT_PUBLIC_BLOB_ENABLED is not "true".
  * Requires all AWS S3 credentials to be configured (500 otherwise).
@@ -32,15 +32,19 @@ export const dynamic = "force-dynamic";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const PRESIGN_TTL_SECONDS = 60;
+const RECEIPTS_PREFIX = "receipts/";
 
-/** Extract a lowercase extension from a filename, defaulting to "jpg". */
-function getExtension(name: string): string {
-  const parts = name.split(".");
-  if (parts.length > 1 && parts[parts.length - 1]) {
-    return parts[parts.length - 1].toLowerCase();
-  }
-  return "jpg";
-}
+/** Allowlist of safe raster image MIME types mapped to canonical extensions (excludes SVG). */
+const ALLOWED_IMAGE_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "image/avif": "avif",
+};
 
 export async function POST(req: NextRequest) {
   if (!blobEnabled) {
@@ -70,7 +74,7 @@ export async function POST(req: NextRequest) {
   }
 
   const name = body.name;
-  const contentType = body.type;
+  const contentType = body.type?.toLowerCase();
   const size = body.size;
 
   if (!name || !contentType || typeof size !== "number") {
@@ -79,10 +83,17 @@ export async function POST(req: NextRequest) {
       { status: 400 },
     );
   }
-  if (!contentType.startsWith("image/")) {
+  const ext = ALLOWED_IMAGE_TYPES[contentType];
+  if (!ext) {
     return NextResponse.json(
-      { error: "File must be an image" },
+      { error: "Unsupported image format (use JPG, PNG, WebP, GIF, HEIC, or AVIF)" },
       { status: 415 },
+    );
+  }
+  if (!Number.isInteger(size) || size <= 0) {
+    return NextResponse.json(
+      { error: "File size must be a positive integer" },
+      { status: 400 },
     );
   }
   if (size > MAX_UPLOAD_BYTES) {
@@ -92,8 +103,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const ext = getExtension(name);
-  const key = `receipts/${crypto.randomUUID()}.${ext}`;
+  const key = `${RECEIPTS_PREFIX}${crypto.randomUUID()}.${ext}`;
 
   const client = new S3Client({
     region: aws.region,
@@ -111,6 +121,7 @@ export async function POST(req: NextRequest) {
         Bucket: aws.bucket,
         Key: key,
         ContentType: contentType,
+        ContentLength: size,
       }),
       { expiresIn: PRESIGN_TTL_SECONDS },
     );
@@ -130,18 +141,18 @@ export async function POST(req: NextRequest) {
 }
 
 /**
- * Extract the S3 object key from a public URL belonging to this bucket.
- * Returns null if the URL is malformed or does not target the configured
- * bucket, so callers cannot delete arbitrary objects.
+ * Extract the S3 object key from a public URL belonging to this bucket's
+ * receipts prefix. Returns null if the URL is malformed, targets another host,
+ * or escapes `receipts/`.
  */
 function extractKeyFromUrl(urlStr: string): string | null {
   try {
     const parsed = new URL(urlStr);
     const expectedHost = `${aws.bucket}.s3.${aws.region}.amazonaws.com`;
     if (parsed.hostname !== expectedHost) return null;
-    // pathname starts with "/", e.g. "/receipts/abc.jpg"
     const key = decodeURIComponent(parsed.pathname.slice(1));
-    return key || null;
+    if (!key.startsWith(RECEIPTS_PREFIX) || key.includes("..")) return null;
+    return key;
   } catch {
     return null;
   }
@@ -172,7 +183,7 @@ export async function DELETE(req: NextRequest) {
   const key = extractKeyFromUrl(urlParam);
   if (!key) {
     return NextResponse.json(
-      { error: "URL does not belong to the configured S3 bucket" },
+      { error: "URL does not belong to the configured S3 receipts prefix" },
       { status: 400 },
     );
   }

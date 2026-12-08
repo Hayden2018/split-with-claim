@@ -21,37 +21,46 @@ export interface PersonBudget {
  * - `mode === "confirmed"`: only count bills where claimStatus === true.
  * - `mode === "planned"`: count bills where claimedAmount is populated
  *   (includes both confirmed and optimizer-planned claims).
- *
- * Limits are converted from each person's limitCurrency to settlement currency.
- * Consumed amounts are the claimedAmount converted to settlement currency.
+ * - Optional `date`: when provided, evaluates usage on that specific date
+ *   (comparing against the per-day limit for daily-mode persons).
+ *   When omitted, daily-mode limits are scaled by the number of distinct trip
+ *   dates (min 1) so whole-trip consumption is compared against total allowance.
  */
 export function calculateBudgetUsage(
   persons: Person[],
   bills: Bill[],
   exchangeRates: ExchangeRates,
   mode: BudgetMode,
+  date?: string,
 ): PersonBudget[] {
+  const relevantBills = date ? bills.filter((b) => b.date === date) : bills;
+  const distinctTripDays = Math.max(
+    1,
+    new Set(bills.map((b) => b.date).filter(Boolean)).size,
+  );
+
   return persons.map((person) => {
     const categories = {} as PersonBudget["categories"];
     let totalConsumed = 0;
     let totalLimit = 0;
+    const limitMultiplier =
+      !date && person.limits.limitMode === "daily" ? distinctTripDays : 1;
 
     for (const cat of CATEGORIES) {
-      const limit = toSettlement(
+      const baseLimit = toSettlement(
         person.limits.categoryLimits[cat] ?? 0,
         person.limits.limitCurrency,
         exchangeRates,
       );
+      const limit = round2(baseLimit * limitMultiplier);
 
-      // Sum claimed amounts for this person + category.
       let consumed = 0;
-      for (const bill of bills) {
+      for (const bill of relevantBills) {
         if (bill.claimerId !== person.id) continue;
         if (bill.category !== cat) continue;
         if (mode === "confirmed") {
           if (!bill.claimStatus) continue;
         } else {
-          // planned: include any bill with a populated claimedAmount.
           if (bill.claimedAmount == null) continue;
         }
 

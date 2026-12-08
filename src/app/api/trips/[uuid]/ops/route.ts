@@ -8,9 +8,9 @@
  * Returns the resulting full TripState so the client can reconcile.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { applyTripOps, type TripOps } from "@/lib/db";
+import { applyTripOps } from "@/lib/db";
 import { dbEnabled } from "@/lib/env";
-import type { Bill, ExchangeRates, Person } from "@/lib/types";
+import { tripOpsSchema, uuidSchema } from "@/lib/schemas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +27,9 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     );
   }
   const { uuid } = await ctx.params;
+  if (!uuidSchema.safeParse(uuid).success) {
+    return NextResponse.json({ error: "Invalid trip UUID" }, { status: 400 });
+  }
 
   let body: unknown;
   try {
@@ -35,27 +38,16 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const raw = (body ?? {}) as Record<string, unknown>;
-  const ops: TripOps = {
-    upsertBills: Array.isArray(raw.upsertBills)
-      ? (raw.upsertBills as Bill[])
-      : undefined,
-    deleteBillIds: Array.isArray(raw.deleteBillIds)
-      ? (raw.deleteBillIds as string[])
-      : undefined,
-    upsertPersons: Array.isArray(raw.upsertPersons)
-      ? (raw.upsertPersons as Person[])
-      : undefined,
-    deletePersonIds: Array.isArray(raw.deletePersonIds)
-      ? (raw.deletePersonIds as string[])
-      : undefined,
-    exchangeRates: raw.exchangeRates
-      ? (raw.exchangeRates as ExchangeRates)
-      : undefined,
-  };
+  const parsed = tripOpsSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid trip ops payload" },
+      { status: 400 },
+    );
+  }
 
   try {
-    const tripData = await applyTripOps(uuid, ops);
+    const tripData = await applyTripOps(uuid, parsed.data);
     if (!tripData) {
       return NextResponse.json({ error: "Trip not found" }, { status: 404 });
     }

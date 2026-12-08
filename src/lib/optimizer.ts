@@ -54,14 +54,6 @@ export function generateRecommendations(
   const recommendations: Recommendation[] = [];
   const buckets = initBuckets(persons, exchangeRates);
 
-  // Determine grouping: if ANY person uses "daily" mode, we group by date.
-  // (Limits are per-person, so we track each person's buckets independently.
-  //  For "trip" mode persons, the bucket persists across all days; for "daily"
-  //  mode persons, we reset their buckets per day.)
-  const hasDailyModePersons = persons.some(
-    (p) => p.limits.limitMode === "daily",
-  );
-
   // Sort bills by date ascending so daily resets happen in order.
   const sortedByDate = [...bills].sort((a, b) => a.date.localeCompare(b.date));
 
@@ -175,11 +167,13 @@ export function generateRecommendations(
     });
   }
 
-  // ── Phase 2: Sort remaining unassigned bills desc by amount ─
+  // ── Phase 2: Sort remaining unassigned bills desc by settlement amount ─
   const remainingBills = sortedByDate.filter(
     (b) => !b.claimStatus && !b.isNamedReceipt,
   );
-  remainingBills.sort((a, b) => b.amount - a.amount);
+  remainingBills.sort(
+    (a, b) => billAmountInSettlement(b) - billAmountInSettlement(a),
+  );
 
   // ── Phase 3: Greedy assignment loop ─────────────────────────
   for (const bill of remainingBills) {
@@ -237,9 +231,6 @@ export function generateRecommendations(
       });
     }
   }
-
-  // Suppress unused-var warning for hasDailyModePersons (documented behavior).
-  void hasDailyModePersons;
 
   return recommendations;
 }

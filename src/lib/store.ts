@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
@@ -109,11 +110,14 @@ export const useTripStore = create<TripStore>()(
           bills: s.bills.map((b) => {
             const rec = recs.find((r) => r.billId === b.id);
             // CRITICAL: never touch claimStatus. Only update mutable bills.
+            // Recommendations are calculated in the settlement currency, so
+            // align claimedCurrency with exchangeRates.base when applying.
             if (!rec || b.claimStatus) return b;
             return {
               ...b,
               claimerId: rec.claimerId,
               claimedAmount: rec.claimedAmount,
+              claimedCurrency: s.exchangeRates.base,
             };
           }),
         })),
@@ -146,5 +150,9 @@ export const useTripStore = create<TripStore>()(
 
 /** Hook to check if the persisted store has hydrated from localStorage. */
 export function useHydrated(): boolean {
-  return useTripStore.persist.hasHydrated();
+  return useSyncExternalStore(
+    (onStoreChange) => useTripStore.persist.onFinishHydration(onStoreChange),
+    () => useTripStore.persist.hasHydrated(),
+    () => false,
+  );
 }
